@@ -1,0 +1,107 @@
+# EDG Expand Core (edg-expand-core): unified native Anvil plugin suite for
+# Europa Universalis IV (Steam 1.37.5, Anvil API 2).
+#
+# Consolidates all EDG native modules into a single DLL (`edg_expand_core.dll`)
+# with Anvil [[modules]] isolation so each feature category can be toggled and
+# managed independently:
+#   - edg_mod_patcher:   Key-level AST script patching via in-memory STORE-ZIP
+#   - edg_special_units: Independent instance-level special unit framework
+#   - edg_script_ext:    Extensible native CEffect engine & edg_add_value_from_var
+#   - edg_power_rules:   Diplomatic relations upkeep & monthly monarch power rules
+#   - edg_map_modes:     Read-only custom map modes & filter overlay panels
+
+id = "edg-expand-core"
+name = "EDG Expand Core"
+version = "1.0.0"
+authors = ["y2468"]
+description = "Unified native Anvil plugin suite for EDG Expand (EU4 1.37.5): combines key-level script patching, independent special units, custom script effects, diplomatic upkeep power rules, and read-only custom map modes in a single modular DLL."
+api = 2
+anvil = ">=1.28.0"
+entry = "edg_expand_core.dll"
+phase = "early"
+symbols = "symbols.toml"
+settings = "settings.toml"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
+
+[[dependencies]]
+id = "anvil-game"
+version = "^1.11.0"
+
+[[dependencies]]
+id = "anvil-script"
+version = "^1.28.0"
+
+# anvil-map loads in phase = "main", so an early plugin must declare it optional
+# and bind anvil-map.modes inside ANVIL_EVENT_PLUGINS_LOADED.
+[[dependencies]]
+id = "anvil-map"
+version = "^1"
+optional = true
+
+[[dependencies]]
+id = "anvil-overlay"
+version = "^1"
+optional = true
+
+# ---- Feature modules (Anvil ADR 0011 / ADR 0013) ----
+
+[[modules]]
+id = "edg_mod_patcher"
+name = "EDG Mod Patcher"
+description = "Key-level Clausewitz AST script patcher: scans edg_anvil_patches/{missions,events,decisions,common}/*.txt across enabled mods and mounts patched virtual files via in-memory STORE-ZIP."
+group = "Gameplay"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
+
+[[modules]]
+id = "edg_special_units"
+name = "EDG Special Units"
+description = "Independent instance-level special unit framework: scans common/edg_special_units/*.txt, supports macro builder rows, training queue persistence, custom recruit costs, estates_preload cap/license modifiers, custom DDS bands, and num_of_special_units."
+group = "Gameplay"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
+
+[[modules]]
+id = "edg_script_ext"
+name = "EDG Script Extensions"
+description = "Native custom script effect framework providing edg_add_value_from_var with fixed-point arithmetic pipeline, dynamic scope resolution, native export_to_variable reads, and direct resource/government-power/variable writers."
+group = "Gameplay"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
+
+[[modules]]
+id = "edg_power_rules"
+name = "EDG Power Rules"
+description = "Native diplomatic relations upkeep and monthly monarch power rule engine providing edg_set_dip_upkeep_rule with minimum monthly diplomatic power floor, penalty scaling/cap/exemption, synchronized tooltips, and alert adjustment."
+group = "Gameplay"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
+
+[[modules]]
+id = "edg_map_modes"
+name = "EDG Map Modes"
+description = "Read-only custom map modes: Core Map with selected-country switching, Special Province Modifiers/Buildings with owned-only overlay filtering, and Development Clicks direct-memory gradient map."
+group = "Interface"
+affects_gameplay = false
+
+[[modules]]
+id = "edg_engine_fixes"
+name = "EDG Engine Fixes"
+description = "Non-gameplay EU4 engine stability fixes: prevents the vanilla duplicate-localisation _alloca stack overflow crash (0xC00000FD) when loading large mod stacks."
+group = "Fixes"
+affects_gameplay = false
+
+[[modules]]
+id = "edg_building_actions"
+name = "EDG Building Actions"
+description = "Native building lifecycle on_actions bus (on_built, on_destroyed, on_obsolete, on_construction_started, on_construction_canceled) written directly in common/on_actions/*.txt, with edg_action_building context trigger."
+group = "Gameplay"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"

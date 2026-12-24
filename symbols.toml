@@ -1,0 +1,1671 @@
+# Unified verified symbols for EDG Expand Core (edg-expand-core) on EU4 1.37.5 Steam x64.
+# All entries use copyright-free SHA-256 digests + instruction boundaries.
+# Organized by shared core + module sections; run `anvil check --exe <eu4.exe>` to refresh symbols.lock.
+
+builds = ["eu4-1.37.5-steam-win64"]
+
+# ============================================================================
+# Section: core_and_script_ext (73 unique symbols)
+# ============================================================================
+
+[symbol.effect_read_member]
+memory = "code"
+rva = 0x5DEC50
+sha256 = "6132F0E3DAA110509CB13DAB68DCD704D68686602BD10B01A2E1FDFB7F6CB91B"
+size = 18
+signature = "void (void* effect, void* reader, int token)"
+note = "Container effect member reader (effect, reader, token)"
+
+[symbol.effect_lhs_site]
+memory = "code"
+rva = 0x5E4B04
+sha256 = "8BEE0CE53C38C6228529011C0F8FF7A8E417CD13A8182837ABD970F13AD1ABBF"
+size = 7
+values.lhs = { at = 3, size = 1, is = 0x30 }
+note = "Reader left-hand token offset (+0x30)"
+
+[symbol.effect_assign_site]
+memory = "code"
+rva = 0x5E0F43
+sha256 = "6D6DF4BB471129512127E30A70F10E347BDEB6E13B8CE7E51768018B4BF91707"
+size = 32
+any = [10, 11, 12, 13]
+values.children = { at = 3, size = 1, is = 0x10 }
+values.rhs = { at = 25, size = 4, is = 0x440 }
+values.assign = { at = 31, size = 1, is = 0x48 }
+note = "Effect children vector (+0x10), reader right-hand token (+0x440), assign vtable offset (+0x48)"
+
+[symbol.effect_set_token]
+memory = "code"
+rva = 0x5EF140
+sha256 = "1CB932B932D3F105267412A55DB472FF87CA8D7BCA2B5C5E44414A7D435B3B3D"
+size = 4
+values.token = { at = 2, size = 1, is = 0x28 }
+note = "Effect token field offset (+0x28)"
+
+[symbol.effect_ctor]
+memory = "code"
+rva = 0x5DE770
+sha256 = "1F5D5FB085AB5B1D78CA38FCC3F65104419089758D9778043344DA0E88E90BEE"
+size = 20
+signature = "void* (void* effect)"
+note = "Base CEffect constructor"
+
+[symbol.effect_vtable_site]
+memory = "code"
+rva = 0x5DE797
+sha256 = "1FEF4DC36E0D71E256EC6C459E6A29EB7838616BFA3B3D04E6825131466B169C"
+size = 10
+values.vtable = { at = 3, rip_relative = 7, type = "void*" }
+note = "Base CEffect vtable (19 slots)"
+
+[symbol.effect_dtor]
+memory = "code"
+rva = 0x5DE8D0
+sha256 = "B812A830CCB8CFB42201CE0025A64D32FFD56EFB0BC76965C85112AA5F3FFBC7"
+size = 24
+signature = "void (void* effect)"
+note = "Base CEffect destructor"
+
+[symbol.effect_deleting_dtor]
+memory = "code"
+rva = 0x5DE890
+sha256 = "A820DE98469F0C261CEBFA349FAE4DB6C6B87059FEA80253A1C66C35C3B76C7B"
+size = 25
+note = "Base CEffect deleting destructor (vtable slot 0)"
+
+[symbol.effect_describe_base]
+memory = "code"
+rva = 0x43EAF0
+sha256 = "BD0F7940D830834E0BC1150A67EFDF33A36C704FE7036C13F11D00B881233D23"
+size = 26
+note = "Base CEffect description (vtable slot 13)"
+
+[symbol.effect_execute]
+memory = "code"
+rva = 0x5ED800
+sha256 = "A92CB76700BB8900A3DF5793DB25C6BB91A2DC0B0258088DCB5094011B4DCC01"
+size = 21
+note = "Base CEffect execute (vtable slot 15)"
+
+[symbol.effect_read_block]
+memory = "code"
+rva = 0x17068B0
+sha256 = "BC974FD8A2FE14380A84C65C373AABAFE76AFBBBDD94194D290CDF8697FB1057"
+size = 81
+signature = "void (void* object, void* reader)"
+note = "Base CEffect/CPersistent block reader (vtable slot 3)"
+
+# --- Core CTrigger Engine (EU4 1.37.5 Steam x64) ---
+
+[symbol.trigger_read_trigger]
+memory = "code"
+rva = 0xB89F60
+sha256 = "3602E52F737509D611B548D15D8F13C7940CC3C68429061D43A924CA450EF57B"
+size = 20
+signature = "void** (void* parent, void** out_trigger, void* reader, int token)"
+note = "CTrigger::ReadTrigger factory/reader called by container triggers"
+
+[symbol.trigger_ctor]
+memory = "code"
+rva = 0xB89710
+sha256 = "D76A3EB30707C9FC4820D1098DA854832E05B0DEA8076EDA9A8BA26558AB106B"
+size = 19
+signature = "void* (void* trigger)"
+note = "Base CTrigger constructor (object size 0x68, CPersistent at +0x38)"
+
+[symbol.trigger_vtable_site]
+memory = "code"
+rva = 0xB8974B
+sha256 = "F262A970C58258C01AE27A8C7A29FB1298CA5FDFD4BA7C8BC147F9E89D79510A"
+size = 21
+values.trigger_vtable = { at = 3, rip_relative = 7, type = "void*", is = 0x1D077B0 }
+values.trigger_persistent_vtable = { at = 13, rip_relative = 17, type = "void*", is = 0x1C38090 }
+note = "Base CTrigger primary vtable (16 slots) and CPersistent vtable (+0x38, 8 slots)"
+
+[symbol.trigger_dtor]
+memory = "code"
+rva = 0xB89B60
+sha256 = "EF1EEB0D2ADBB51E9E97160F25CD8A4D8FDFA6916FCAAAB44F0914CFE83B02E5"
+size = 20
+signature = "void (void* trigger)"
+note = "Base CTrigger destructor"
+
+[symbol.trigger_deleting_dtor]
+memory = "code"
+rva = 0x8B180
+sha256 = "3669A2B43A3846BC2DCB7CB7C415C35D62CA86AC727F4A2BDDE8DDB19C41A040"
+size = 20
+note = "Base CTrigger deleting destructor (primary vtable slot 0)"
+
+[symbol.trigger_read_member_base]
+memory = "code"
+rva = 0xB8B6E0
+sha256 = "694DF9DF2541BCFBE73D1CA3B695FF716FDE6B478568ADEA2EAAF19DF2441A4A"
+size = 19
+note = "Base CTrigger CPersistent::ReadMember (secondary vtable slot 4)"
+
+# --- Core COnAction Engine & Building Lifecycle Hooks (EU4 1.37.5 Steam x64) ---
+
+[symbol.on_action_db_site]
+memory = "code"
+rva = 0x94816C
+sha256 = "4306ED618310E421C3B14A05DB1D5138BB3A9D802DA2CB7AB0A8AA9ED6E8A6BC"
+size = 10
+values.on_action_db_ptr = { at = 3, rip_relative = 7, type = "void**", is = 0x242BD68 }
+note = "Global COnActionDataBase* singleton slot (0x242BD68)"
+
+[symbol.on_action_db_find]
+memory = "code"
+rva = 0x945EC0
+sha256 = "0C31656BBA065DF484DBB6FE0FBA47460578956B65CC3750B540932316663D14"
+size = 18
+signature = "void* (void* db, const char* name)"
+note = "COnActionDataBase::Find(db, name) -> COnAction* (or null sentinel)"
+
+[symbol.on_action_db_trigger]
+memory = "code"
+rva = 0x943D00
+sha256 = "18B5113D0A093402413D9DAB7876588BC142B3B18CC6178B50345642600234CB"
+size = 19
+signature = "void (void* db, void* on_action, void* scope)"
+note = "COnActionDataBase::Trigger(db, on_action, scope) native execution"
+
+[symbol.building_history_init_site]
+memory = "code"
+rva = 0x1E08DF
+sha256 = "9283995F44795C6F27B69E853031E68D88D1F2414026400954898DFF700494E5"
+size = 14
+values.bldg_game_state_ptr = { at = 3, rip_relative = 7, type = "void**", is = 0x233FE78 }
+values.bldg_history_init_off = { at = 9, size = 4, is = 0x7484 }
+note = "History-initialized flag check in CBuilding lifecycle hooks"
+
+[symbol.building_on_built]
+memory = "code"
+rva = 0x1E08C0
+sha256 = "1C737D51E341577CBAD61D52057C0A5FF35D3362000C684B683261ABFD064CD6"
+size = 24
+signature = "void (const void* building, void* province, std::uint64_t country_tag)"
+note = "CBuilding::OnBuilt(building, province, country_tag)"
+
+[symbol.building_on_destroyed]
+memory = "code"
+rva = 0x1E0D40
+sha256 = "1C737D51E341577CBAD61D52057C0A5FF35D3362000C684B683261ABFD064CD6"
+size = 24
+signature = "void (const void* building, void* province, std::uint64_t country_tag)"
+note = "CBuilding::OnDestroyed(building, province, country_tag)"
+
+[symbol.building_on_obsolete]
+memory = "code"
+rva = 0x1E11C0
+sha256 = "1C737D51E341577CBAD61D52057C0A5FF35D3362000C684B683261ABFD064CD6"
+size = 24
+signature = "void (const void* building, void* province, std::uint64_t country_tag)"
+note = "CBuilding::OnObsolete(building, province, country_tag)"
+
+[symbol.building_on_construction_started]
+memory = "code"
+rva = 0x1E1640
+sha256 = "CBD5EA2744ACBE29FCE24FEF5E6D4442B0480908F6B82B7EB85780BE2A0F2419"
+size = 24
+signature = "void (const void* building, void* province, std::uint64_t country_tag)"
+note = "CBuilding::OnConstructionStarted(building, province, country_tag)"
+
+[symbol.building_on_construction_canceled]
+memory = "code"
+rva = 0x1E1AD0
+sha256 = "CBD5EA2744ACBE29FCE24FEF5E6D4442B0480908F6B82B7EB85780BE2A0F2419"
+size = 24
+signature = "void (const void* building, void* province, std::uint64_t country_tag)"
+note = "CBuilding::OnConstructionCanceled(building, province, country_tag)"
+
+[symbol.reader_skip_block]
+memory = "code"
+rva = 0x170A4E0
+sha256 = "8824BC639721798D9FE491081FB0F7750FB967B69EF85ABD8A6973D354060519"
+size = 22
+signature = "bool (void* reader)"
+note = "Skips a nested block value in CReader"
+
+[symbol.array_append]
+memory = "code"
+rva = 0xC9F10
+sha256 = "6B5A6C9BFD3042C974C88270F10CEE40BE4D8D8626078AF77C40CF65DEE92FA2"
+size = 25
+signature = "void (void* array, void** item)"
+note = "Appends an effect pointer to parent children vector"
+
+[symbol.cstring_from_text]
+memory = "code"
+rva = 0x1703550
+sha256 = "A7E4F8E227490A633070E2A0E32E19A7C001262F7F3DEFF03DAF174A2D7DF6A8"
+size = 24
+signature = "void* (void* string, const char* text)"
+note = "Constructs EU4 std::string from const char* using game heap"
+
+[symbol.string_free]
+memory = "code"
+rva = 0x95660
+sha256 = "DBBF573C62501ED7C4F351EADDA8642A963B38005A82DDF5C09C2E084D2CCE3C"
+size = 13
+signature = "void (void* string)"
+note = "Destroys EU4 std::string in place"
+
+[symbol.localise_text]
+memory = "code"
+rva = 0x14B34A0
+sha256 = "7E190885F0798A94879F37E01C3AF03E3A2BE12BBDA94C41AD20E6A54A61CBFA"
+size = 12
+signature = "void* (void* out_string, const char* key, void* a, void* b)"
+note = "Constructs localized EU4 std::string from localisation key"
+
+[symbol.token_to_string]
+memory = "code"
+rva = 0x14C6F00
+sha256 = "853354C935CF10CAED03B60CBA6FDDFDDED4E19CF2CEDCA96444DF06DFD0862D"
+size = 22
+signature = "const void* (std::int32_t token_id)"
+note = "Resolves a lexer token id to its const std::string*"
+
+# --- Scope & Country / Province Resolution ---
+
+[symbol.scope_province_site]
+memory = "code"
+rva = 0x62367F
+sha256 = "E613983705E60951B711B7C3535D0E689E05DE3EE094B9AA3D019B8F30E3F4EA"
+size = 10
+values.province = { at = 8, size = 1, is = 0x28 }
+note = "CEventScope province ID offset (+0x28)"
+
+[symbol.scope_country_site]
+memory = "code"
+rva = 0x5EFC55
+sha256 = "3DE2EAF44EDFBC3B6204D8838276AD41E4070253D2017DD3200D8DC598259E38"
+size = 25
+values.override_valid = { at = 4, size = 1, is = 0x4B }
+values.override = { at = 6, size = 4, is = 0x44 }
+values.tag = { at = 14, size = 4, is = 0x2C }
+note = "CEventScope country tag (+0x2C) and override tag (+0x44, valid +0x4B)"
+
+[symbol.scope_target_ctor]
+memory = "code"
+rva = 0x6FDA10
+sha256 = "D2A393EEB7A3E1BCE6D3DEDAB3BF0193063AC4F96B48DFC6558A2D1C92BF269B"
+size = 24
+signature = "void* (void* target_out, const void* token)"
+note = "Constructs 0x218-byte POD CTokenScopeTarget from 0x208-byte CToken"
+
+[symbol.scope_resolve]
+memory = "code"
+rva = 0x6F7060
+sha256 = "213708C1E3CB76DBEA2B50712925253C8C19060FCC9067D17A3A7EF4032B01DD"
+size = 23
+signature = "void* (void* scope_out, const void* current_scope, const void* target)"
+note = "Constructs 0xD0-byte CEventScope resolved from current_scope and CTokenScopeTarget"
+
+[symbol.scope_ctor]
+memory = "code"
+rva = 0x94590
+sha256 = "2807CBD6386575D2257DBE60CCC054858589FCB7348918E7616681940B9E4D13"
+size = 185
+any = [7, 8, 9, 10]
+signature = "void* (void* scope, std::uint64_t tag, std::int32_t province, std::int32_t seed)"
+note = "CEventScope constructor (scope, country tag, province, seed)"
+
+[symbol.scope_dtor]
+memory = "code"
+rva = 0x947F0
+sha256 = "8E1CF1632D52B80B72242EAFF1F117DA3E0360446D9F038D30C86701BC307D83"
+size = 38
+signature = "void (void* scope)"
+values.size = { at = 34, size = 4, is = 0xD0 }
+note = "Destroys a 0xD0-byte CEventScope"
+
+[symbol.country_table_ref]
+memory = "code"
+rva = 0xAE7882
+sha256 = "E614551BEB794E15A624FB981FB05E55CB8009289A1D69BD0711D996F611F95A"
+size = 7
+values.table = { at = 3, rip_relative = 7, is = 0x233D8D0 }
+note = "Global country database pointer (+0x118 country array by tag index)"
+
+[symbol.find_country_tag]
+memory = "code"
+rva = 0x286120
+sha256 = "F378F4A338B12041058F4B72CA8890F22A3A8163AA2EB5C7E1CEE2A23D2A35E8"
+size = 17
+signature = "std::uint64_t* (void* registry, std::uint64_t* result, const char* name, bool find_only)"
+note = "Resolves a three-letter country tag"
+
+[symbol.root_and_date]
+memory = "code"
+rva = 0x14321FC
+sha256 = "1CB3A5F923B2390CEBF07440FFAC7742C7369FB6B8E4AE06E0DECBC38376D5D8"
+size = 13
+values.root = { at = 3, rip_relative = 7 }
+note = "Global CGameState root pointer"
+
+[symbol.province_count]
+memory = "code"
+rva = 0xE8674D
+sha256 = "809B6DD690FFCFC237701BA7DF4D3185DB3F61D9D30E8D3B5E5C9D76E89FA1D2"
+size = 25
+values.provinces = { at = 17, size = 4, is = 0x1c90 }
+values.provinces_end = { at = 10, size = 4, is = 0x1c98 }
+values.pointer_shift = { at = 24, size = 1, is = 0x3 }
+note = "Province pointer vector in CGameState"
+
+[symbol.province_layout]
+memory = "code"
+rva = 0xC467BD
+sha256 = "0D22E5CA3DDDE8A1CF0E2D783A022EE7C9029D424B908CC77737F20AAE7B4476"
+size = 41
+values.province_size = { at = 3, size = 4, is = 0x2e10 }
+values.province_array = { at = 17, size = 4, is = 0x1ca8 }
+values.map_data = { at = 25, size = 1, is = 0x28 }
+values.flags = { at = 29, size = 4, is = 0x228 }
+values.bit = { at = 35, size = 1, is = 3 }
+note = "Province array base (+0x1CA8), stride (0x2E10), map_data (+0x28), and is-land bit"
+
+[symbol.country_owner_site]
+memory = "code"
+rva = 0x5ED965
+sha256 = "033B5F85E0D3C442BA3F3406431DDB179E3AD7E859CA51717653E915EBC59283"
+size = 8
+values.owner = { at = 4, size = 4, is = 0x468 }
+note = "Province owner tag offset (+0x468)"
+
+[symbol.country_controller_site]
+memory = "code"
+rva = 0x5ED992
+sha256 = "2406DA925ACA34758C66839EF77FA66C1A1F124A13166A852F988710AB875469"
+size = 8
+values.controller = { at = 4, size = 4, is = 0x470 }
+note = "Province controller tag offset (+0x470)"
+
+[symbol.root_emperor_site]
+memory = "code"
+rva = 0x5ED91D
+sha256 = "368285C43D46D9159344706A47836A01666719C609265256DCD150404B45D801"
+size = 7
+values.emperor = { at = 3, size = 4, is = 0x15E0 }
+note = "HRE emperor tag offset in CGameState (+0x15E0)"
+
+[symbol.root_rev_target_site]
+memory = "code"
+rva = 0x5ED939
+sha256 = "FA2BA9F96CCA8D529B00C4224563590C8C515BCAFAD5D168929C0522C4194600"
+size = 7
+values.rev_target = { at = 3, size = 4, is = 0x1B50 }
+note = "Revolution target tag offset in CGameState (+0x1B50)"
+
+# --- Variables & export_to_variable ---
+
+[symbol.country_variables]
+memory = "code"
+rva = 0xD7CC76
+sha256 = "0DF45699849FFAB5C5E3C866BFF5DC4C00CBF9EB4F3372BFC9AEDE0FD30D9D80"
+size = 19
+values.variables = { at = 13, size = 4, is = 0x330 }
+note = "Country CVariables offset (+0x330)"
+
+[symbol.province_vars_site]
+memory = "code"
+rva = 0x6A6FAE
+sha256 = "14F2055B2BF60AE7BA530A3829AA590BA4ABE1549DBE712DD3EA9C40A3304804"
+size = 7
+values.variables = { at = 3, size = 4, is = 0x238 }
+note = "Province CVariables offset (+0x238)"
+
+[symbol.variables_get]
+memory = "code"
+rva = 0xD7C3B0
+sha256 = "20194F9BDF241B4C2605071F435848C90CA14C8430E896543C0B079FEC6B45C5"
+size = 20
+signature = "std::int32_t* (const void* vars, std::int32_t* out_fixed, const void* name_str)"
+note = "CVariables::GetVariable (returns fixed-point x1000, 0 if missing)"
+
+[symbol.variables_set]
+memory = "code"
+rva = 0xD7C450
+sha256 = "6B4D4C0C846139E06D03517FF7CFD026F0004050614356D743FF57A7A3B5FA55"
+size = 21
+signature = "void (void* vars, const void* name_str, const std::int32_t* fixed_val)"
+note = "CVariables::SetVariable (creates or updates variable in EU4 unordered_map)"
+
+[symbol.variable_list]
+memory = "code"
+rva = 0xD7C407
+sha256 = "FFF56F8E16125E33127ED8DCA330323E534223B00BB920FB953174784697721A"
+size = 24
+values.head = { at = 12, size = 1, is = 0x18 }
+values.fixed_point = { at = 21, size = 1, is = 0x30 }
+note = "Variable list sentinel (+0x18) and node fixed-point value (+0x30)"
+
+[symbol.export_country_map]
+memory = "code"
+rva = 0x6A7AF0
+sha256 = "84CA48BCF933C0D2817D37CFD4E2519BAC1A2137F39D872236DB766A85689B35"
+size = 19
+signature = "void* (void)"
+note = "Singleton unordered_map of native country export_to_variable evaluators"
+
+[symbol.export_province_map]
+memory = "code"
+rva = 0x6A87D0
+sha256 = "F48653D6500AA1FC8D9647466CA8ACC2DE0B4DB2B152AC7EE834C2BD12F559BF"
+size = 21
+signature = "void* (void)"
+note = "Singleton unordered_map of native province export_to_variable evaluators"
+
+[symbol.export_map_find]
+memory = "code"
+rva = 0x1FD110
+sha256 = "88C1B7033A5D80088F63100C7E5BFB0D51777DF0CB5646B3ABEAB3B3DEA860DA"
+size = 18
+signature = "void** (const void* map, void** out_node, const void* key_str)"
+note = "std::unordered_map<std::string, ...>::find for export_to_variable tables"
+
+[symbol.lexer_find_token]
+memory = "code"
+rva = 0x6E4900
+sha256 = "AF778B68DB0F32184E6D8EC77BDF9C39A1BB09FCF62C333AAA890D13B40C1D2F"
+size = 20
+signature = "std::int32_t (const char* name)"
+note = "Looks up EU4 lexer token ID by script keyword name (returns 0xC if unknown)"
+
+[symbol.trigger_create_by_token]
+memory = "code"
+rva = 0xB8BA90
+sha256 = "BA9A0EE83DB9C6C900E1C823BB38E41D9DC3E47F318D8F988FD83C48C4EEC1CD"
+size = 18
+signature = "void** (void** out_trigger, std::int32_t token_id)"
+note = "Constructs a CTrigger instance for a numeric trigger token ID"
+
+[symbol.eval_trigger_value]
+memory = "code"
+rva = 0x6A7650
+sha256 = "B32C2FFB3BC858DEA8E57E041FB9F6CC985B9C4356B7EC9AD40D1445D253D217"
+size = 21
+signature = "std::int32_t* (std::int32_t* out_fixed, void* trigger, void* scope)"
+note = "Evaluates a numeric CTrigger value (x1000) for export_to_variable trigger_value:"
+
+[symbol.recruit_modifier_definitions]
+memory = "code"
+rva = 0x8E5F96
+sha256 = "DDD6D4D986EC32BD4ECA2CE9D9EF06DFE1CA946AA519F64BCBE0B3C07FD3B9CB"
+size = 38
+values.definitions_end = { at = 3, rip_relative = 7 }
+values.definitions = { at = 10, rip_relative = 14 }
+values.definition_size = { at = 37, size = 1, is = 0x60 }
+note = "Modifier definition vector (stride 0x60) for modifier:<key> export"
+
+[symbol.country_modifier_refresh]
+memory = "code"
+rva = 0x93D750
+sha256 = "54CC73E157330420AB5533EC121D0CBE669275B1628B34943E47B25ED45F9F88"
+size = 16
+signature = "void* (void* cached)"
+note = "Refreshes country cached modifier total (country + 0x28C0)"
+
+[symbol.recruit_country_modifier_total]
+memory = "code"
+rva = 0x9A20C
+sha256 = "D1E072F8E3CD805882D6A65B0FD140DC19BAF7E83577826610D632A2BA6B349A"
+size = 16
+values.cached = { at = 3, size = 4, is = 0x28C0 }
+values.total = { at = 15, size = 1, is = 0x8 }
+note = "Country cached modifier wrapper (+0x28C0) and total offset (+0x8)"
+
+[symbol.recruit_province_modifier_total]
+memory = "code"
+rva = 0xD0110
+sha256 = "FA2D4C1A8FBAC10897C7B9C762508C9579DD113A8D251F245630156228CA47F6"
+size = 8
+values.modifier = { at = 3, size = 4, is = 0x998 }
+note = "Province modifier total offset (+0x998)"
+
+[symbol.modifier_value]
+memory = "code"
+rva = 0x8E6BD0
+sha256 = "6C968D30F9FD697B354ABDF0C0C78A53261082A7A0E0E50E630D5BE5860F2519"
+size = 18
+signature = "std::int32_t* (const void* modifier, std::int32_t* out, std::int32_t id)"
+note = "Reads an aggregated modifier value in thousandths by modifier ID"
+
+# --- Country Resource Getters & Native Setters ---
+
+[symbol.country_treasury]
+memory = "code"
+rva = 0x9A300
+sha256 = "5CEAEEB9D12CF54D3A3DC04C1A0E6DA12F2BC78411F1EA3A25CA59337957B3BE"
+size = 12
+values.treasury = { at = 2, size = 4, is = 0xBB0 }
+note = "Country treasury fixed-point x1000 (+0xBB0)"
+
+[symbol.country_add_income]
+memory = "code"
+rva = 0x338540
+sha256 = "B8809D0C5DAE967422673A7B8DD6B7421D627EA5556A4853AC6C423C512C9932"
+size = 18
+signature = "void (void* country, std::int32_t income_type, const std::int32_t* fixed_val, bool silent)"
+note = "CCountry::AddIncome (income_type = 0xB for script add_treasury)"
+
+[symbol.country_add_expense]
+memory = "code"
+rva = 0x3387F0
+sha256 = "97FE983FD288F04F0030821D0B2D6D92C635E565EA34F92BDE9BCA7FE80F21F5"
+size = 19
+signature = "void (void* country, std::int32_t expense_type, const std::int32_t* fixed_val, bool silent)"
+note = "CCountry::AddExpense (expense_type = 0x13 for negative add_treasury)"
+
+[symbol.country_monarch_power]
+memory = "code"
+rva = 0x9A320
+sha256 = "C20F3E709F85DF3432B327852C7CFB0C679458EADC1C760F95AAA5E306FA16CC"
+size = 11
+values.base = { at = 6, size = 4, is = 0x260 }
+note = "Country monarch powers int32 array: adm (+0x260), dip (+0x264), mil (+0x268)"
+
+[symbol.country_add_power]
+memory = "code"
+rva = 0x37F500
+sha256 = "E060799EA96D3FDB56F72F7A822E49BAF62BEB114CDE132ADBF006AE5C0C120F"
+size = 18
+signature = "void (void* country, std::int32_t power_type, std::int32_t amount, bool silent)"
+note = "CCountry::AddPower (0=ADM, 1=DIP, 2=MIL; handles dynamic cap natively)"
+
+[symbol.country_prestige]
+memory = "code"
+rva = 0x9A330
+sha256 = "015F2A5F6176B54CBCC7CFC52777770B7ECDC936C2376EAC3AD3A4A724EE0B26"
+size = 12
+values.prestige = { at = 2, size = 4, is = 0xCF8 }
+note = "Country prestige fixed-point x1000 (+0xCF8)"
+
+[symbol.country_add_prestige]
+memory = "code"
+rva = 0x333650
+sha256 = "DBEE342CE1C6C08A6B85FD23A918A514116035452D7A72104BCE6EECAF1D890E"
+size = 18
+signature = "void (void* country, const std::int32_t* fixed_val, const char* file, std::int32_t line)"
+note = "CCountry::AddPrestige (clamps [-100, +100] natively)"
+
+[symbol.country_legitimacy_field]
+memory = "code"
+rva = 0x362C29
+sha256 = "54357B1CDE226A3B0E8C78A9AF738CA3F9950F765D7E34E150261FA985A46E24"
+size = 8
+values.legitimacy = { at = 2, size = 4, is = 0x1090 }
+note = "Country legitimacy / republican_tradition / horde_unity fixed-point x1000 (+0x1090)"
+
+[symbol.country_add_legitimacy]
+memory = "code"
+rva = 0x362D50
+sha256 = "8437C7ED74E21A7373C92A82EB10094E8DAF4612DEF57611DEDE6B1DBFF67D35"
+size = 18
+signature = "void (void* country, const std::int32_t* fixed_val)"
+note = "CCountry::AddLegitimacy"
+
+[symbol.country_recalc_modifiers]
+memory = "code"
+rva = 0x327DC0
+sha256 = "E79F52BF34786549FAF821142100CFAD0597B9E0BE0CDD6FD34DD1AFCA61840B"
+size = 20
+signature = "void (void* country, const char* reason, bool flag)"
+note = "Marks country modifiers dirty / recalculates after legitimacy/stat change"
+
+[symbol.country_reform_progress_site]
+memory = "code"
+rva = 0x6BC830
+sha256 = "0A5F5BFFA5F211508A9244757F1E2F6C4E1ABFBE3A1BAC0B4ED8B8631D8C13D6"
+size = 10
+values.reform_progress = { at = 3, size = 4, is = 0x9A68 }
+note = "Country government reform progress fixed-point x1000 (+0x9A68)"
+
+[symbol.country_set_reform_progress]
+memory = "code"
+rva = 0x40CE00
+sha256 = "D0742069E73BF72D9F31CA7DA7BED653E747282717F75FB3856D11A304BCEF02"
+size = 18
+signature = "void (void* country, const std::int32_t* fixed_val)"
+note = "CCountry::SetGovernmentReformProgress"
+
+[symbol.country_gov_mechanics_site]
+memory = "code"
+rva = 0x6B450C
+sha256 = "E018DF606491C9D1098DA1E830D53BCACC1C32F2A716D35446438B6ABD37F688"
+size = 7
+values.gov_mechanics = { at = 3, size = 4, is = 0x1420 }
+note = "Country government mechanics pointer offset (+0x1420)"
+
+[symbol.gov_power_set]
+memory = "code"
+rva = 0x7B9A60
+sha256 = "36F250054F3AA2353AF32B7587322F291D8929DFBD9A8F7ECEA508C315ED84FC"
+size = 20
+signature = "void (void* power_inst, const std::int32_t* fixed_val)"
+note = "CGovPowerInstance::SetValue (clamps [min, max] and runs threshold effects)"
+
+[symbol.country_stability]
+memory = "code"
+rva = 0x9A310
+sha256 = "25E18B2985204A67EA38A0E33C285521710AC53EBB5DC48E03B2C13A1461737B"
+size = 12
+values.stability = { at = 2, size = 4, is = 0xBD8 }
+note = "Country stability fixed-point x1000 (+0xBD8)"
+
+[symbol.country_devotion_field]
+memory = "code"
+rva = 0x5F4093
+sha256 = "97E980A3D918A3185ABFB68D47A0F62BF71BD9DFAF02008DD43BBD8731D8280C"
+size = 6
+values.devotion = { at = 2, size = 4, is = 0x1430 }
+note = "Country devotion fixed-point x1000 (+0x1430)"
+
+[symbol.country_meritocracy_field]
+memory = "code"
+rva = 0x5F4A92
+sha256 = "B9B136F00E448014E4B44C750623F9980F2D7704907FD5BB444949726D6A553A"
+size = 6
+values.meritocracy = { at = 2, size = 4, is = 0x1434 }
+note = "Country meritocracy fixed-point x1000 (+0x1434)"
+
+[symbol.country_army_tradition]
+memory = "code"
+rva = 0x6E0180
+sha256 = "A7E58A591FBBB66BE368CE70F1522D768D853E98F8F5A6109078E1260E984ECB"
+size = 13
+values.army_tradition = { at = 3, size = 4, is = 0xE40 }
+note = "Country army tradition fixed-point x1000 (+0xE40)"
+
+[symbol.country_navy_tradition]
+memory = "code"
+rva = 0x6E0150
+sha256 = "FAFEDEBABD68D81DCB4D6E984E2579D0CA9AFC4829DAF6C21A252CB1F6F311A6"
+size = 13
+values.navy_tradition = { at = 3, size = 4, is = 0xE44 }
+note = "Country navy tradition fixed-point x1000 (+0xE44)"
+
+[symbol.country_corruption]
+memory = "code"
+rva = 0x6E0320
+sha256 = "C77E1645F6BC5BBE20D0778EA701003F171EA44FC386E004A52E26BBD151F020"
+size = 13
+values.corruption = { at = 3, size = 4, is = 0xED0 }
+note = "Country corruption fixed-point x1000 (+0xED0)"
+
+[symbol.country_war_exhaustion]
+memory = "code"
+rva = 0x6E0570
+sha256 = "153A262F0AD515598495AC7EF3FB365B5734CF3E72FE0BF952B43714558C1860"
+size = 13
+values.war_exhaustion = { at = 3, size = 4, is = 0xD10 }
+note = "Country war exhaustion fixed-point x1000 (+0xD10)"
+
+[symbol.country_manpower]
+memory = "code"
+rva = 0x34CF10
+sha256 = "CC543BBB9720CBEC4194F091F5DA2542DA55A2DC1CB736196B7CFDCF186C311B"
+size = 16
+values.manpower = { at = 9, size = 4, is = 0xDB8 }
+note = "Country manpower fixed-point x1000 of thousands (+0xDB8)"
+
+[symbol.country_monthly_income]
+memory = "code"
+rva = 0x2F75F7
+sha256 = "7346BE5D36D4F389B28DAE2506E88989C86B52D33F4568E1A913D1B6567BFC75"
+size = 20
+values.monthly_income = { at = 4, size = 4, is = 0xE38 }
+note = "Country estimated monthly income fixed-point x1000 (+0xE38)"
+
+[symbol.country_absolutism_site]
+memory = "code"
+rva = 0x2A0A2B
+sha256 = "05FF4D0F69914C54383A0D2DF189ED2E65822CCEC6492E34ED1F006FF3C9529D"
+size = 3
+values.absolutism = { at = 2, size = 1, is = 0x4C }
+note = "Country absolutism fixed-point x1000 (+0x4C)"
+
+[symbol.country_add_absolutism]
+memory = "code"
+rva = 0x2A0A20
+sha256 = "4FB38D0A1FF915842F016A1971360F1471FA530BF9DFF69EA9E47C2FB85A5D32"
+size = 21
+signature = "void (void* country, const std::int32_t* fixed_val)"
+note = "CCountry::AddAbsolutism (clamps [0, max_absolutism] natively)"
+
+# ============================================================================
+# Section: edg_power_rules (5 unique symbols)
+# ============================================================================
+
+[symbol.cstring_append]
+memory = "code"
+rva = 0x932F0
+sha256 = "479E70C7BB24AA415712DC624727C7792E3DD93A18315744C74A8DCB2F2BA2E8"
+size = 16
+signature = "void* (void* string, const char* text, std::size_t count)"
+note = "Appends raw bytes to EU4 std::string using game heap"
+
+[symbol.calc_monthly_power_expenses]
+memory = "code"
+rva = 0x384A60
+sha256 = "41B1063B2FA94182EA6504877B1A1314EDE9B2F8E24724B13FD61C672CC1BE05"
+size = 17
+signature = "std::int32_t (const void* country, std::int32_t power_type, void* out_tooltip)"
+note = "CCountry::CalcMonthlyPowerExpenses(type, out_tooltip): central monthly power cost & tooltip breakdown"
+
+[symbol.calc_monthly_power_income]
+memory = "code"
+rva = 0x37F5F0
+sha256 = "A0CF4F14A6DD1E2A6B940239890A60E6BBA048D2BED545A76CA5A8D7797E55E0"
+size = 18
+signature = "std::int32_t (const void* country, std::int32_t power_type, bool include_gp_influence)"
+note = "CCountry::CalcMonthlyPowerIncome(type, include_gp_influence): gross monthly monarch power gain"
+
+[symbol.dip_rel_excess_site]
+memory = "code"
+rva = 0x384B5A
+sha256 = "4FEC36B3280733379B5F9EFE3ACCF46248CED89A090B8AB77F3ED3A3420E93D9"
+size = 14
+values.excess = { at = 3, size = 4, is = 0x98C4 }
+values.unused = { at = 10, size = 4, is = 0x98C8 }
+note = "CCountry diplomatic relation excess (+0x98C4) and unused slots (+0x98C8) offsets"
+
+[symbol.alert_over_dip_relations_call]
+memory = "code"
+rva = 0xDFA674
+sha256 = "7D8338CE8A404DB833F7F1F3EA398AAB2CDE791ABD3F2B382859DBD3389D3F0B"
+size = 5
+note = "CAlertManager::Update call to CCountry::GetExcessDiplomaticRelations for alert 0x24"
+
+# ============================================================================
+# Section: edg_special_units (96 unique symbols)
+# ============================================================================
+
+[symbol.regiment_modifiers]
+memory = "code"
+rva = 0xAE7190
+sha256 = "9894161675E7C0F9CD197C927B78A7A3BC41AD4560727D0B0314DA5818543CF7"
+size = 15
+signature = "void* (const void* regiment, void* out)"
+note = "the per-regiment modifier: the game's category part (0xAE7600 with the regiment's +0x64 and +0x50), then the province's; combat, upkeep and the regiment tooltips go through it"
+
+[symbol.read_scoped_modifier]
+memory = "code"
+rva = 0x8EB9C0
+sha256 = "91ABDB9417C645B1D634968A21EE94E09F8C605A6B9FF3A241D6E20B17B66705"
+size = 16
+signature = "void (void* modifier, void* reader, std::int32_t member)"
+note = "the reader of a static modifier's members: for is_carolean_modifier it writes the definition's flag at +0x154 (0x8EBABA)"
+
+[symbol.modifier_gate]
+memory = "code"
+rva = 0x43F000
+sha256 = "126BE3169E1ECF32EDB2018FF1EC137D7DFFEBDC7F9606709BC88F0673366CCB"
+size = 13
+signature = "bool (void* definition)"
+note = "whether a modifier definition belongs to a special unit group: true keeps it out of the country's general sums"
+
+[symbol.static_modifier_db]
+memory = "code"
+rva = 0x8ECEC0
+sha256 = "7E189B83CC293A798085F7822F0A43360741C5AAE473853C120E954259484955"
+size = 13
+signature = "void* (void)"
+note = "the static modifier database object"
+
+[symbol.static_modifier_find]
+memory = "code"
+rva = 0x8EEF60
+sha256 = "2E336043C200B0FE55F351DBFB36F800B6CD61321D11CF1205D715CF74F4FA7D"
+size = 15
+signature = "void* (void* db, const char* name)"
+note = "a static modifier by its script name"
+
+[symbol.modifier_accumulator_add]
+memory = "code"
+rva = 0x8EA420
+sha256 = "270889C0C244D6429522327D2FBC6C02A3889FFFCA79E7AE61228241B49B3A87"
+size = 12
+signature = "void (void* accumulator, void* modifier)"
+note = "adds a static modifier to an accumulator"
+
+[symbol.flagged_modifiers_apply]
+memory = "code"
+rva = 0xAEDF20
+sha256 = "6110B7D8CE5C6CC663CFF80705588797651C902152806B5B8FFD9074DFAD56CE"
+size = 12
+signature = "void (void* accumulator, void* country, void* predicate)"
+note = "adds a country's modifiers for which predicate(definition) holds to an accumulator"
+
+[symbol.modifier_create]
+memory = "code"
+rva = 0x8EB830
+sha256 = "20D012C7DD3185C021C2EB196321FD8916F9EC4F81503DFD13DEC5BD20A98DD9"
+size = 20
+signature = "void* (void* storage)"
+note = "constructs an empty game modifier in caller-owned storage (0x178 bytes); the deleting destructor's address is its vtable's first slot"
+
+[symbol.modifier_destroy]
+memory = "code"
+rva = 0x1B2290
+sha256 = "78700597C1DB6BADB7A0F978CC7D02375A8FCA9A9D0B96A34A292B9B831BCD6C"
+size = 12
+signature = "void (void* modifier, std::uint32_t flags)"
+note = "destroys a game modifier; flags without bit 0 leave the caller-owned storage alone"
+
+[symbol.modifier_describe]
+memory = "code"
+rva = 0x8E7DF0
+sha256 = "58C353585C60C9B99CED3B2A8B4D15178286B781429D29A4B2A3AC38920C388C"
+size = 13
+signature = "void* (const void* modifier, void* out, std::int32_t limit, std::int32_t indent, bool group, std::uint64_t color, bool mode, const void* factor)"
+note = "lists a modifier as text; the regiment hover tooltips call it with (out, 0, 0, false, 0x2d2d2d, false, a factor of 1000)"
+
+[symbol.tooltip_line_layout]
+memory = "code"
+rva = 0x94B00
+sha256 = "2DC34C53130D32602444A57DF1B2F35A49DD5DB81BB248F3E784C68447E671DE"
+size = 15
+signature = "void* (void* out_string, void* format_string, void* line_string)"
+note = "lays a localised line out with a format string, as the affects-only line of a modifier's tooltip is"
+
+[symbol.tooltip_append]
+memory = "code"
+rva = 0x932F0
+sha256 = "3AAC3BCCB44300E7AA568E712D056861A428F7043D0756B70A5DFAE8D31F9E54"
+size = 12
+signature = "void (void* out_string, const char* text, std::uint64_t length)"
+note = "appends length characters of text to a string (three arguments: the string, the text, the length)"
+
+[symbol.file_open_read]
+memory = "code"
+rva = 0x19F7F60
+sha256 = "4AF93908F342D0BE9BF8CC57BD945496B5182D80546FB053049D413BAB753697"
+size = 15
+signature = "void* (const char* filename)"
+note = "the game's file system: open a file of the enabled mods for reading"
+
+[symbol.file_length]
+memory = "code"
+rva = 0x19F6EC0
+sha256 = "50FB611272BE4282A3C2641ECF135104CB3E5C903A69115F9B1C7D09032A5341"
+size = 12
+signature = "std::int64_t (void* file)"
+note = "the game's file system: a file's length in bytes"
+
+[symbol.file_read_bytes]
+memory = "code"
+rva = 0x19F8180
+sha256 = "7400D286C1D21E6EC1269D3A7626BB6BC4BBB23D67C6F18563A59042A2D179D2"
+size = 19
+signature = "std::int64_t (void* file, void* buffer, std::uint64_t length)"
+note = "the game's file system: read up to length bytes, returning how many were read"
+
+[symbol.file_close]
+memory = "code"
+rva = 0x19F66C0
+sha256 = "8B7A69EE89E2C6F0A1E50DFD81A07A6536B1570E739EE1AA47A346D076184B2B"
+size = 13
+signature = "std::int32_t (void* file)"
+note = "the game's file system: close a file"
+
+[symbol.modifier_label_format_ref]
+memory = "code"
+rva = 0x8EC5DC
+sha256 = "F9A42E9188DF17F6FCFFCE8400CEC97DBDE5924EFD3541742546100E33B389BF"
+size = 7
+values.format = { at = 3, rip_relative = 7, is = 0x1C3299C }
+note = "inside 0x8EC550: lea rdx, [rip + 0x13463b9]; the format string the affects-only line is laid out with"
+
+[symbol.regiment_modifier_country]
+memory = "code"
+rva = 0xAE71BD
+sha256 = "A3BB81D1014AD84B6BABC385B9B4CBBAC64069BF753C78E932BEA982E006C728"
+size = 7
+values.owner = { at = 3, size = 1, is = 0x50 }
+values.category = { at = 6, size = 1, is = 0x64 }
+note = "inside 0xAE7190: mov rdx, [rdi + 0x50]; mov ecx, [rdi + 0x64]: a regiment's owner field and its category in play"
+
+[symbol.regiment_branch]
+memory = "code"
+rva = 0xADF396
+sha256 = "65AF634A400972BA91C189365780439E71B84E20467BABB7B0ACFB37DF67B1DF"
+size = 17
+values.definition = { at = 3, size = 1, is = 0x20 }
+values.branch = { at = 7, size = 1, is = 0x10 }
+note = "the regiment save writer: mov rax, [rbx + 0x20]; movzx ecx, byte ptr [rax + 0x10]: a regiment's unit type and its branch"
+
+[symbol.modifier_storage]
+memory = "code"
+rva = 0xAEDF61
+sha256 = "8C13BDFC4161165F084769D7D6B2DB4BF8D8F78A71B7812AB9FF78CF020A7DAD"
+size = 5
+values.size = { at = 1, size = 4, is = 0x178 }
+note = "inside 0xAEDF20: mov ecx, 0x178: the size of a game modifier"
+
+[symbol.panel_tooltip_title]
+memory = "code"
+rva = 0x144CEBA
+sha256 = "25510C42D712AAFAF79A334CE60A59879D7F95143A66F22BE032BB6ACE25DBC5"
+size = 5
+note = "the unit panel's call for the first line of a regiment's tooltip: call 0xAE5630(regiment in rcx, a std::string in rdx); the game appends what rax points to"
+
+[symbol.panel_band_compare]
+memory = "code"
+rva = 0x144BE52
+sha256 = "9684BE2525BB52031D6F69026AAA988DAEC559C3C6B8E590F7F189571EA16EA9"
+size = 5
+note = "the unit panel's band loop: cmp ebx, [rax + 0x64]; jne: ebx the category of the loop, rax the regiment; a match continues at 0x144BE57"
+
+[symbol.reorg_band_compare]
+memory = "code"
+rva = 0x145766F
+sha256 = "0EBEC2FACA3F587902F8D4D69B11E4B59D8FB7FD0FB2C2651AAC40EB98436725"
+size = 5
+note = "the reorganize window's band loop: cmp esi, [rax + 0x64]; jne; a match continues at 0x1457674"
+
+[symbol.modifier_affects_only]
+memory = "code"
+rva = 0x8EC62A
+sha256 = "9255049AF78F1686EF8AC55C9A9BBF3448152BD7CAE58919D662FFA5FFC87F19"
+size = 6
+note = "the end of a modifier's tooltip: mov ecx, [rsi + 0x154] before the game chooses its stock affects-only line (rsi the definition, rdi the tooltip, rbp the frame)"
+
+[symbol.province_wasteland]
+memory = "code"
+rva = 0xC400BD
+sha256 = "55C9411A310C2C6B9588D9F0638EBE5EC28CD287E0D2433E9CCB26046780DC8C"
+size = 39
+values.flags = { at = 29, size = 4, is = 0x229 }
+values.bit = { at = 35, size = 1, is = 3 }
+note = "Province wasteland bit in map data"
+
+[symbol.country_and_province]
+memory = "code"
+rva = 0x6DE7A0
+sha256 = "7CECF266774BFEACBB8C9EC1B079966B21512DEF64F287818E04190BA4D461F4"
+size = 95
+values.owner = { at = 6, size = 4, is = 0x468 }
+values.capital = { at = 54, size = 4, is = 0x14b8 }
+note = "Province owner tag offset (+0x468) and country capital province ID offset (+0x14B8)"
+
+[symbol.country_unit_list]
+memory = "code"
+rva = 0x9A360
+sha256 = "9C1FCC07FA0914CD80F2B79149BB8C258649CB18C464E5E7F1187E5B8D92FF86"
+size = 8
+values.units = { at = 3, size = 4, is = 0xd18 }
+note = "Country army linked-list head offset (+0xD18)"
+
+[symbol.unit_strength]
+memory = "code"
+rva = 0xD46D50
+sha256 = "B6C37CA8BD4C396D434958043980BE10EBA6A75F94D496B0E0CC7202B991E55F"
+size = 47
+values.begin = { at = 12, size = 1, is = 0x30 }
+values.end = { at = 25, size = 1, is = 0x38 }
+values.strength = { at = 37, size = 1, is = 0x28 }
+note = "Army regiment vector begin (+0x30), end (+0x38), and strength (+0x28)"
+
+[symbol.regiment_identity]
+memory = "code"
+rva = 0xADC905
+sha256 = "C94A5EABE5D08CC43D0A31AA843CF1B38AA6F4FAB9559823465A5B853199735B"
+size = 15
+values.identity = { at = 3, size = 1, is = 0x10 }
+note = "Regiment permanent 64-bit id (type + number) at +0x10"
+
+[symbol.save_regiment_cat_check]
+memory = "code"
+rva = 0xADCADC
+sha256 = "80585491BF10B925BF637C5C6681F47D470A02978A4073BB1D59A05F58FF23C7"
+size = 5
+note = "Regiment save writer: mov ebx, [rsi + 0x60]; test ebx, ebx (before je 0xADCB09)"
+
+[symbol.format_regiment_cat]
+memory = "code"
+rva = 0xADCAF2
+sha256 = "25A00DB2B8720B259FBE1994227DBCBDC48C63E8F17FC23E3BE7C62D9C43BAEC"
+size = 5
+note = "Regiment save writer: call 0x6E49B0(int32_t category)"
+
+[symbol.emit_regiment_cat]
+memory = "code"
+rva = 0xADCAFC
+sha256 = "F404898BB5C66F2FB0FA90ABACBAED9DE6F0A00C29065966495B42C4548E943D"
+size = 5
+note = "Regiment save writer: call 0xCF3D0(void* writer, int32_t token)"
+
+[symbol.write_literal]
+memory = "code"
+rva = 0x1707D90
+sha256 = "B7F6F856759ADD736FEF68E6F9081150FD2C2623DCE76E1F16E9629D88CD9702"
+size = 24
+signature = "void (void* writer, const char* text, bool skipNewline, bool raw)"
+note = "Native save literal writer used for strings in regiment records"
+
+[symbol.read_regiment]
+memory = "code"
+rva = 0xADC150
+sha256 = "514A5F96E5BA5488887F72C1A7F7635B793E7218AE3639E14DF84A2BE2205821"
+size = 18
+signature = "void (void* regiment, void* reader, std::int32_t field)"
+note = "Regiment save member reader (0x0b = id, 0x3ced = cat)"
+
+[symbol.read_cat_fields]
+memory = "code"
+rva = 0xADC631
+sha256 = "BE2796DC0A5B777AC0506259A1BD3C212CA720209EF63753FE6612A7F4F43AC3"
+size = 26
+values.rhs = { at = 2, size = 4, is = 0x440 }
+values.stored = { at = 13, size = 1, is = 0x60 }
+values.effective = { at = 16, size = 1, is = 0x64 }
+note = "Regiment cat member reader offsets"
+
+[symbol.land_preference_a]
+memory = "code"
+rva = 0x62D2FA
+sha256 = "33D7BB7B6B177EA1CFA60349C2C0156962FC742CA2D24AED975E4E31998AA2DD"
+size = 7
+values.model = { at = 3, size = 4, is = 0xd50 }
+note = "Country preferred land unit model slot A (+0xD50)"
+
+[symbol.land_preference_b]
+memory = "code"
+rva = 0x62D32A
+sha256 = "F2ACC95BA38C06461A5F31C651B1A31503ECF8FCE9BDAA6EC87C6D9F094723D4"
+size = 7
+values.model = { at = 3, size = 4, is = 0xd48 }
+note = "Country preferred land unit model slot B (+0xD48)"
+
+[symbol.artillery_preference]
+memory = "code"
+rva = 0x62D35A
+sha256 = "FFF8B77CC7E51CE94E20DDC4DA9E9D0DBBA4F222F041DB2FC3E896DF1C2EA5FC"
+size = 7
+values.model = { at = 3, size = 4, is = 0xd58 }
+note = "Country preferred artillery unit model slot (+0xD58)"
+
+[symbol.spawn_unit]
+memory = "code"
+rva = 0x3FB870
+sha256 = "4FA8C77902F8ECC623EDE9C550B5AA5356379CF1C16D86D55B750957C2CA0473"
+size = 15
+signature = "void* (void* country, std::int32_t category, const void* definition, void* province, std::int32_t count, bool full_strength, bool costs_manpower)"
+note = "Native unit spawner returning the resulting army"
+
+[symbol.parse_count_category]
+memory = "code"
+rva = 0xBF71DF
+sha256 = "5D6A2EE1A1A2F23E99BF067E73A4F767747B187AFB6DFB4A733374834A6C8FCD"
+size = 5
+note = "Call site inside num_of_special_units parser: call 0xAE21E0(const void* name)"
+
+[symbol.count_special_units]
+memory = "code"
+rva = 0xBF7990
+sha256 = "910387D611F5F9C79F433B80B3E779542995D6B5CC399DA69B3B45F860BCE871"
+size = 16
+signature = "std::int32_t (const void* condition, const void* country)"
+note = "Evaluates num_of_special_units count for the scoped country"
+
+[symbol.count_trigger_fields]
+memory = "code"
+rva = 0xBF79B7
+sha256 = "01D9DB5BB441F40B95F609B75DBB5F02370BB53A63AE9F3EA03B911BC104D2DB"
+size = 22
+values.category = { at = 3, size = 1, is = 0x70 }
+values.branch = { at = 12, size = 1, is = 0x78 }
+note = "num_of_special_units condition category (+0x70) and branch (+0x78) fields"
+
+[symbol.army_band_show]
+memory = "code"
+rva = 0x144BE66
+sha256 = "F58030BF1C10478414B1BEE79D6C9851D88515ADE383462D7E5ABC28F1D0A997"
+size = 12
+note = "Before showing the matched army panel band. RAX is regiment, RBX the band category, RSI the icon widget."
+
+[symbol.reorg_band_show]
+memory = "code"
+rva = 0x1457674
+sha256 = "FDB9AB495B07B48F044FAAD6EDC8D5375F223DACCC101108411D1BEF95663168"
+size = 12
+note = "Before showing the matched reorganize window band. RAX is regiment, RSI the band category, RBX the icon widget."
+
+[symbol.icon_sprite_get]
+memory = "code"
+rva = 0x1469BB6
+sha256 = "8346419D2D2C269DF243894060E057E10599621DE9FAC5DBC0C727DF0A0A3F87"
+size = 6
+values.slot = { at = 2, size = 4, is = 0x2b8 }
+note = "Native icon widget virtual slot (+0x2b8) returning its current sprite name std::string"
+
+[symbol.icon_sprite_set]
+memory = "code"
+rva = 0x1469BF4
+sha256 = "C0AFBC21BA6BCEFEB11A70B46A99B8C9C67A33CDB0A1406A0FE687A5577F80AE"
+size = 6
+values.slot = { at = 2, size = 4, is = 0x2b0 }
+note = "Native icon widget virtual slot (+0x2b0) setting its sprite name from a std::string"
+
+[symbol.recruit_country_modifier_state]
+memory = "code"
+rva = 0x93D77F
+sha256 = "B92173553CE0A4A9020E60EC28DE23B50C9B98F860DED37436EFA9B405A0949C"
+size = 22
+values.modifiers = { at = 3, size = 1, is = 0x8 }
+values.calculating = { at = 15, size = 1, is = 0x1 }
+note = "Country modifier cache state offset (+0x8) and calculating flag (1)"
+
+[symbol.country_land_force_limit]
+memory = "code"
+rva = 0x347D90
+sha256 = "80B212EF4517BE042B6883BEDDD1997CC44618DF9C1FA2266244A761753273D4"
+size = 23
+signature = "std::int32_t* (const void* country, std::int32_t* result, void* breakdown)"
+note = "National land force limit in thousandths (pass nullptr for breakdown)"
+
+[symbol.session_of_root]
+memory = "code"
+rva = 0x848976
+sha256 = "27729E592BAC885AB42FF6601EF2A1F518BDD653E560C03C0603943EBBFA352A"
+size = 26
+values.session = { at = 13, size = 4, is = 0x1e00 }
+note = "Session member of the campaign root (+0x1e00)"
+
+[symbol.player_country]
+memory = "code"
+rva = 0x874133
+sha256 = "B208B504B7E6F91BFA6CF3FA522848AB18276F20FFBB0AE41DF98D02EC703933"
+size = 76
+values.player = { at = 46, size = 4, is = 0x1e60 }
+values.player_kind = { at = 2, size = 4, is = 0x1e66 }
+values.observer_kind = { at = 6, size = 1, is = 0x7 }
+note = "Active player country tag inside campaign root"
+
+[symbol.category_title]
+memory = "code"
+rva = 0xAE2DD0
+sha256 = "EE7A0CF204262168891E91BFEFBA5E43BB35EB45B6A675CD3211BF6CF6023C16"
+size = 18
+signature = "void* (void* out, std::int32_t category)"
+note = "Localized REGCAT label used by training queue and UI"
+
+[symbol.macro_rebuild_rows]
+memory = "code"
+rva = 0x11CFDF0
+sha256 = "0E1F923051C5872235DCDFD86FBCBDFB1B7757F13591746D2B3ACC6670F4160F"
+size = 11
+signature = "bool (void* list)"
+note = "Native rebuild of the macro builder unit group list"
+
+[symbol.macro_rebuild_fields]
+memory = "code"
+rva = 0x11CFE03
+sha256 = "A1BE73D37F5E585E30528FCCB755BA96723CFF1294EB712B6456C775D280E088"
+size = 14
+values.begin = { at = 3, size = 4, is = 0x80 }
+values.end = { at = 10, size = 4, is = 0x88 }
+note = "Begin and end of macro list entry descriptors"
+
+[symbol.macro_window_fields]
+memory = "code"
+rva = 0x11CFE19
+sha256 = "227AE4933D509FDD58F6923F2C45CEFD3BF6D3804EFF76B1D86ACB9014365308"
+size = 13
+values.group = { at = 3, size = 1, is = 0x70 }
+values.parent = { at = 7, size = 1, is = 0x58 }
+values.allocation = { at = 9, size = 4, is = 0xe0 }
+note = "Macro row parent window and allocation size (0xe0)"
+
+[symbol.macro_input_field]
+memory = "code"
+rva = 0x11CFE33
+sha256 = "63AB6E2ADCA64AB4F0705EC81959CA8C0B894582B74B825BC1E7DE5FB2917A6C"
+size = 4
+values.input = { at = 3, size = 1, is = 0x78 }
+note = "Macro input context passed to new_macro_row"
+
+[symbol.new_macro_row]
+memory = "code"
+rva = 0x11CD6E0
+sha256 = "C84F90E611DE85EE402F6D99B07638E92BE0ED0707B0FF5BC5001AAB1FEB34F3"
+size = 15
+signature = "void* (void* store, void* parent, void* input, const void* entry)"
+note = "Native macro row constructor"
+
+[symbol.allocate_macro_row]
+memory = "code"
+rva = 0x1A332D4
+sha256 = "8698A83897688C797BD6E112563017D4D9DC0F2D0D644A0E4339C722EEAFD799"
+size = 14
+signature = "void* (std::size_t size)"
+note = "Native game heap allocator used for macro rows"
+
+[symbol.adopt_macro_row]
+memory = "code"
+rva = 0x11CD030
+sha256 = "3C90F513AC1A388231371FF13F7AD5BFD2474E956FF05563B0BECE0F28D02605"
+size = 10
+signature = "void (void* list, void** row)"
+note = "Move a newly built row into the live macro list"
+
+[symbol.macro_row_update]
+memory = "code"
+rva = 0x11CE800
+sha256 = "6B16A0D1A4ADB615D7C8A30DEC97E6B4AEB7F2D91DA8BBC8754BAFF5A0273275"
+size = 18
+signature = "void (void* content)"
+note = "Populate military macro row UI fields"
+
+[symbol.macro_row_tooltip]
+memory = "code"
+rva = 0x11CDA40
+sha256 = "DF215D9AC1AC169C81C801A38FCC707A57116F008FC1EDB3775F7023FDDA0000"
+size = 16
+signature = "bool (void* kind, void* context, void* tooltip)"
+note = "Build military macro row tooltip text"
+
+[symbol.macro_stock_textbox]
+memory = "code"
+rva = 0x11CF488
+sha256 = "68AAB98265F9B017EE6C36CD57221A43256C5E2743B9601B5EE2CC0EE9C75CA8"
+size = 6
+values.lookup = { at = 2, size = 4, is = 0x98 }
+note = "Native unit_name textbox lookup vtable slot (+0x98)"
+
+[symbol.set_macro_text]
+memory = "code"
+rva = 0x152AE10
+sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
+size = 15
+signature = "void (void* textbox, const void* text, bool refresh)"
+note = "Set native macro row textbox text"
+
+[symbol.macro_row_layout]
+memory = "code"
+rva = 0x11CD7C9
+sha256 = "4F0F2DE489319E715DC51CB92FADF079E52D758FABAB103A15BF44CCBE74D2CC"
+size = 36
+values.paint = { at = 3, size = 1, is = 0x38 }
+values.entry = { at = 35, size = 1, is = 0x60 }
+note = "Macro row paint subobject (+0x38) and 16-byte entry descriptor (+0x60)"
+
+[symbol.macro_tooltip_layout]
+memory = "code"
+rva = 0x11CD91D
+sha256 = "E22C4800DB6F329BF700DE8246966829E8D8F0D57845348B7D649ECD5394454A"
+size = 4
+values.tooltip = { at = 3, size = 1, is = 0x50 }
+note = "Macro row tooltip subobject offset (+0x50)"
+
+[symbol.macro_paint_layout]
+memory = "code"
+rva = 0x11CEDD4
+sha256 = "0BE4038320240765F5E0B645C12E7BDD19F086774A7169227A85698F758109E7"
+size = 4
+values.window = { at = 3, size = 1, is = 0x8 }
+note = "Macro paint subobject window pointer offset (+0x8)"
+
+[symbol.macro_selection_slot]
+memory = "code"
+rva = 0x11C8207
+sha256 = "BBE55E3E1ADA841ADA70DD3131EB805E9E2F8951E44A929EBD49B1BFB8684193"
+size = 6
+values.slot = { at = 2, size = 4, is = 0x178 }
+note = "Session vtable slot (+0x178) returning live macro builder selection"
+
+[symbol.macro_selection_fields]
+memory = "code"
+rva = 0x11C8214
+sha256 = "BA2398862769F03F7DC4AF65108F2935B361D426E5C2073722BE2A7AEB34DD32"
+size = 10
+values.active = { at = 3, size = 1, is = 0x48 }
+values.entry = { at = 9, size = 1, is = 0x50 }
+note = "Macro selection active flag (+0x48) and copied 16-byte unit descriptor (+0x50)"
+
+[symbol.macro_recruit_in_province]
+memory = "code"
+rva = 0x11C1D80
+sha256 = "74A995AFFC31DB45F2C6DCD4EBDDFF2C03778F03AE684B5C94FA05A80EF01B42"
+size = 10
+signature = "bool (const void* definition, const void* province)"
+note = "Macro builder province click recruitment entry point"
+
+[symbol.submit_macro_command]
+memory = "code"
+rva = 0x11C1F6D
+sha256 = "8079F39F8A709F894D57D4200DCCBA1408752727F629D4027AC765786DC22DAD"
+size = 5
+note = "Call site submitting newly allocated CBuildUnitCommand from macro builder"
+
+[symbol.macro_province_colour]
+memory = "code"
+rva = 0x12FADD9
+sha256 = "25AB627B4A95C70AE2E230D1094DE677CB3C9AF635FD09587600FF458739170B"
+size = 5
+note = "Macro map mode eligibility call for owned province coloring"
+
+[symbol.macro_subject_province_colour]
+memory = "code"
+rva = 0x12FAED2
+sha256 = "9D95BAC6DEDD771FE92E2D1F55FC54040B43206F59CF3E67107D07A47EF201CA"
+size = 5
+note = "Macro map mode eligibility call for subject province coloring"
+
+[symbol.macro_province_cursor]
+memory = "code"
+rva = 0x8337F3
+sha256 = "F705B71BFA5D6539BD1832F3EA0BD784441D0612B73B3E55D988449BBA14A292"
+size = 5
+note = "Macro map cursor eligibility call on hovered province"
+
+[symbol.macro_province_button]
+memory = "code"
+rva = 0x122C0FF
+sha256 = "93CD53AA88E7852C2F49E1B4F98A4AE720AA66F9449B4E461079E149D28236BA"
+size = 5
+note = "Macro map province button eligibility call"
+
+[symbol.macro_command_owner]
+memory = "code"
+rva = 0x26CE98
+sha256 = "5CAA3C2BE5E6F73B35E3C7EB7194F419F3395FEBC8ACB14A10732E15851CC648"
+size = 4
+values.tag = { at = 3, size = 1, is = 0x50 }
+note = "CBuildUnitCommand owner country tag (+0x50); model (+0x58), province_id (+0x60)"
+
+[symbol.build_command_destroy]
+memory = "code"
+rva = 0x26CDA0
+sha256 = "274459AE1952CD6ED74053B8736EB1DA61A0EC6A141DA201ABE08C5EFD4983DF"
+size = 10
+signature = "void* (void* command, std::uint32_t flags)"
+note = "Deleting destructor for CBuildUnitCommand"
+
+[symbol.build_command_validate]
+memory = "code"
+rva = 0x26E080
+sha256 = "7D685ADE94064F73F0BCFAB17574F0AB86FCDFFFC9911D30A5AD610BC7FA4C65"
+size = 10
+signature = "bool (const void* command)"
+note = "CBuildUnitCommand validation"
+
+[symbol.build_command_execute]
+memory = "code"
+rva = 0x26CFE0
+sha256 = "4F6438967E29DE8CBD4D554658D94179336132A3DAFC19694B0A7C112C59DB0E"
+size = 16
+signature = "void (void* command)"
+note = "CBuildUnitCommand execution creating training order"
+
+[symbol.build_command_copy]
+memory = "code"
+rva = 0x26DF40
+sha256 = "EA69F45EA355EB42580C973635C1F08A36F755E9F14FED1EAF2DEAA2C2B0B284"
+size = 11
+signature = "void* (const void* command, void* label)"
+note = "Virtual copy of CBuildUnitCommand"
+
+[symbol.build_command_write]
+memory = "code"
+rva = 0x26D880
+sha256 = "40D04177A75192166726DFA63A7B632B4BAEB20D05C927D36B7FC13D9727525D"
+size = 15
+signature = "void (const void* command, void* writer)"
+note = "Serializes CBuildUnitCommand fields into the session command stream"
+
+[symbol.build_command_read]
+memory = "code"
+rva = 0x26DBA0
+sha256 = "912E38325EA44E3446B14CCD8842A8DA95013323C5E537D433D6B436AA52F3F4"
+size = 16
+signature = "void (void* command, void* reader, std::int32_t member)"
+note = "Deserializes one member of CBuildUnitCommand from the session command stream"
+
+[symbol.recruit_quote_cash_dispatch]
+memory = "code"
+rva = 0x34836D
+sha256 = "0CBCBA4A8C3EBF3C63D756042A456B8E621D1DCA27DBCA93DE9EE6D2804825D2"
+size = 6
+note = "Zero-ducat recruitment dispatch (cmp r8d, 0xb; ja 0x348389)"
+
+[symbol.native_military_payment_call]
+memory = "code"
+rva = 0x26D2F8
+sha256 = "6FB1460E97BCF5AE2794022BBF249620034CDDB47A609AC93C41BD900AD40CB1"
+size = 5
+note = "Call site applying special resource cost inside CBuildUnitCommand::Execute"
+
+[symbol.military_created_by_command]
+memory = "code"
+rva = 0x26D010
+sha256 = "E479F680E965E7A433314AA60F1886F68A2EEA66A21C21762A573F61540069A4"
+size = 9
+note = "RSI is active CBuildUnitCommand and RAX newly allocated CMilitaryConstruction"
+
+[symbol.military_construction_read]
+memory = "code"
+rva = 0x250230
+sha256 = "A5BBBA3B8D09AD19A2C6252F2CCD84AA5F7B6DA8478F9BAE33929598CFE2F544"
+size = 16
+signature = "void (void* construction, void* reader, std::int32_t member)"
+note = "CMilitaryConstruction save-field reader"
+
+[symbol.military_construction_write]
+memory = "code"
+rva = 0x250570
+sha256 = "E5723FB7A44E9E3F91AA9D262861F421517397CAE279C43643539523D02A51D2"
+size = 15
+signature = "void (const void* construction, void* writer)"
+note = "CMilitaryConstruction save-field writer"
+
+[symbol.write_special_field_name]
+memory = "code"
+rva = 0x1709280
+sha256 = "4384FD7D110D4AE343CF2BAA87373962384F994943C4C1BA776130C304E2228D"
+size = 15
+signature = "void (void* writer, std::int32_t member)"
+note = "Native save key writer for token member (e.g. 0x3ced = cat)"
+
+[symbol.military_construction_finished]
+memory = "code"
+rva = 0x2522DE
+sha256 = "6FA7D170DD2BC85541B864CEC4BBEF83DB1E44B6D950EFBC3813ED8D7E054D51"
+size = 7
+note = "RDI is completed CMilitaryConstruction and RSI new CRegiment before attachment"
+
+[symbol.military_queue_title_category]
+memory = "code"
+rva = 0x250F3D
+sha256 = "5FF9C2272075FF2A005C55C3E2A422AF3F3E8356B15F956F86F0B39B3B577A21"
+size = 8
+note = "Training queue tooltip category test (test edx, edx; je 0x25100b)"
+
+[symbol.military_queue_tooltip_layout]
+memory = "code"
+rva = 0x250F37
+sha256 = "F16D3B61EA006B4B725CEEF979B3684158317FB37B3DFD51B88F84ED115053C9"
+size = 6
+values.offset = { at = 2, size = 4, is = 0x98 }
+note = "Training queue tooltip subobject category offset (+0x98)"
+
+[symbol.military_queue_category]
+memory = "code"
+rva = 0x250677
+sha256 = "482D1DCDFDC72311E76EB3E343E48908F214FBC4BDD3D25B714BE770D0F272BF"
+size = 7
+values.offset = { at = 3, size = 4, is = 0xa8 }
+note = "Full CMilitaryConstruction category offset (+0xa8)"
+
+[symbol.province_construction_list]
+memory = "code"
+rva = 0x40D60A
+sha256 = "5ECFDD4CB18AD472216C8DD398AE89F99F6B17D0DD99A1B7F6313465D59E3B57"
+size = 11
+values.head = { at = 4, size = 4, is = 0x4d8 }
+note = "Province active construction linked-list head (+0x4d8)"
+
+[symbol.construction_classifier]
+memory = "code"
+rva = 0x40D623
+sha256 = "57331DEEFF5892851D68F8835F12B5E2F44F4EBC4F653E2B3427DB8B1F2A3721"
+size = 13
+values.type_offset = { at = 2, size = 1, is = 0x8 }
+values.military = { at = 3, size = 4, is = 0x28c8 }
+values.owner = { at = 12, size = 1, is = 0x40 }
+note = "CMilitaryConstruction type tag (+0x8 == 0x28c8) and owner country tag (+0x40)"
+
+[symbol.country_patriarch_authority]
+memory = "code"
+rva = 0x6E0010
+sha256 = "A8A84CDE1AFCC3DDC568DA24FD657F817355EA35C211CD4E2F8CD5DEF2E34AF5"
+size = 13
+values.patriarch_authority = { at = 3, size = 4, is = 0xf88 }
+note = "Country patriarch authority fixed-point x1000 (+0xf88)"
+
+[symbol.country_piety]
+memory = "code"
+rva = 0x6DFFE0
+sha256 = "2F3F98F00D99C741490C98B6145F4042086B645268E0F2B343232D0953BB43DA"
+size = 13
+values.piety = { at = 3, size = 4, is = 0xf9c }
+note = "Country piety fixed-point x1000 (+0xf9c)"
+
+[symbol.parse_create_unit_flp_cat]
+memory = "code"
+rva = 0x62AB2A
+sha256 = "8E53C3E89BA9BAED9468A44C4A7BCF53295D1CAC91901EB0DD8958E03BD4D3FD"
+size = 5
+note = "Call site inside create_unit_forcelimit_percentage parser: call 0xAE21E0(const void* name)"
+
+[symbol.spawn_create_unit_flp]
+memory = "code"
+rva = 0x62B059
+sha256 = "3676DCEF388456026CA4284E0BD62B8394F6CA554BFE01080581DD97908036A5"
+size = 5
+note = "Call site inside create_unit_forcelimit_percentage execute: call 0x3FB870(country, category, model, province, count, full, manpower)"
+
+# ============================================================================
+# Section: edg_mod_patcher (14 unique symbols)
+# ============================================================================
+
+[symbol.init_vfs_and_mods]
+rva = 0x0873BE0
+sha256 = "8B1D531A4B3418A24176C369813DA7269AACAFF16C41F427AF22649452F8C120"
+size = 20
+memory = "code"
+signature = "void (void* dlc_mgr, void* user_dir_arg, std::uint8_t flag)"
+note = "EU4 boot VFS + DLC/mod mount bootstrap: after returning, all mods and userdir are mounted and no script DB or checksum has run yet"
+
+# --- EU4 cached PHYSFS_getSearchPath() global pointer (0x2357B38) ---
+
+[symbol.vfs_search_path_store]
+rva = 0x0873C80
+sha256 = "465D6A1C8B6E227C9FD03CD11F14E6F50BCFD0CE4F05E75C536B1F4F2D3F6032"
+size = 7
+memory = "code"
+values.cache = { at = 3, rip_relative = 7, type = "void*", is = 0x2357B38 }
+note = "mov [rip+0x1AE3EB1], rax -> 0x2357B38: EU4 cached char** returned by PHYSFS_getSearchPath()"
+
+# --- Native PE exports of PhysFS inside eu4.exe ---
+
+[symbol.physfs_mount_memory]
+export = "PHYSFS_mountMemory"
+signature = "std::int32_t (const void* buf, std::uint64_t len, void* del_fn, const char* new_dir, const char* mount_point, std::int32_t append_to_path)"
+
+[symbol.physfs_unmount]
+export = "PHYSFS_unmount"
+signature = "std::int32_t (const char* old_dir)"
+
+[symbol.physfs_open_read]
+export = "PHYSFS_openRead"
+signature = "void* (const char* filename)"
+
+[symbol.physfs_file_length]
+export = "PHYSFS_fileLength"
+signature = "std::int64_t (void* handle)"
+
+[symbol.physfs_read_bytes]
+export = "PHYSFS_readBytes"
+signature = "std::int64_t (void* handle, void* buffer, std::uint64_t len)"
+
+[symbol.physfs_close]
+export = "PHYSFS_close"
+signature = "std::int32_t (void* handle)"
+
+[symbol.physfs_enumerate_files]
+export = "PHYSFS_enumerateFiles"
+signature = "char** (const char* dir)"
+
+[symbol.physfs_free_list]
+export = "PHYSFS_freeList"
+signature = "void (void* list_var)"
+
+[symbol.physfs_get_search_path]
+export = "PHYSFS_getSearchPath"
+signature = "char** ()"
+
+[symbol.physfs_get_write_dir]
+export = "PHYSFS_getWriteDir"
+signature = "const char* ()"
+
+[symbol.physfs_get_real_dir]
+export = "PHYSFS_getRealDir"
+signature = "const char* (const char* filename)"
+
+[symbol.physfs_get_last_error]
+export = "PHYSFS_getLastError"
+signature = "const char* ()"
+
+# ============================================================================
+# Section: edg_map_modes (2 unique symbols)
+# ============================================================================
+
+[symbol.prov_lookup]
+# Inside num_of_times_improved trigger evaluation:
+#   imul r8, rax, 0x2e10
+#   mov  rax, [rip + disp32]  ; CGameState* root (0x233FE78)
+#   add  r8, [rax + 0x1ca8]   ; CProvince* provinces array
+#   xor  ebx, ebx
+#   cmp  dword ptr [r8 + 0x20], ebx  ; own_id
+memory = "code"
+values.stride = { at = 3, size = 4, is = 0x2E10 }
+values.root = { at = 10, rip_relative = 14, type = "uintptr_t", is = 0x233FE78 }
+values.provinces = { at = 17, size = 4, is = 0x1CA8 }
+values.own_id = { at = 26, size = 1, is = 0x20 }
+note = "CGameState global pointer, province array offset, province stride (0x2E10), and province own_id offset"
+
+[symbol.prov_lookup.build."eu4-1.37.5-steam-win64"]
+rva = 0xBE6E16
+sha256 = "1BE11D030651BB06357148F4B6950ED80A9D44ACD2CEA14C79297468368120C0"
+size = 27
+
+[symbol.prov_owner_improved]
+# Inside num_of_times_improved_by_owner trigger evaluation:
+#   mov    rax, [rcx + 0x468]  ; owner CCountryTag (tag index in high dword)
+#   mov    r8,  [rcx + 0x190]  ; improved_by_country CArray data pointer (12-byte entries)
+#   movsxd rcx, [rcx + 0x19c]  ; improved_by_country CArray element count
+memory = "code"
+values.owner = { at = 3, size = 4, is = 0x468 }
+values.improved_data = { at = 10, size = 4, is = 0x190 }
+values.improved_size = { at = 17, size = 4, is = 0x19C }
+note = "CProvince owner tag offset and per-country development-clicks CArray (data + count) offsets"
+
+[symbol.prov_owner_improved.build."eu4-1.37.5-steam-win64"]
+rva = 0xD1F765
+sha256 = "7BDF63A2D3A957E766B198BA1ECDBF52B0E57C26AA6347EFE3EC4A177B282128"
+size = 21
+
+# ---- edg_engine_fixes (non-gameplay stability fixes) ----
+
+[symbol.loc_bucket_check_duplicates]
+memory = "code"
+rva = 0x16FB1C0
+sha256 = "6491A5B681293A2A87862A5069AFDB9C4FE1F07B651EF6AAB361226126975F99"
+size = 17
+signature = "bool (const void* bucket, void* unused)"
+note = "CLocalization bucket duplicate-key diagnostic loop (uses _alloca inside loop; crashes at ~400+ duplicate groups)"

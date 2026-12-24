@@ -1,0 +1,123 @@
+# Unified settings for EDG Expand Core (edg-expand-core).
+# Settings are scoped to their corresponding [[modules]] entry so Anvil Manager
+# and the in-game Overlay group them under each module automatically.
+
+# ---- edg_mod_patcher ----
+
+[setting.mod_patcher_dir]
+type = "string"
+default = "edg_anvil_patches"
+module = "edg_mod_patcher"
+label = "Patch root folder"
+description = "Parallel folder inside enabled mods scanned for *.txt patch files."
+affects_gameplay = true
+restart = true
+
+[setting.mod_patcher_dump_patched]
+type = "bool"
+default = false
+module = "edg_mod_patcher"
+label = "Dump patched files"
+description = "On: writes every synthesized patched file to anvil/data/edg-expand-core/mod_patcher/dump/ for diff inspection."
+affects_gameplay = false
+advanced = true
+restart = true
+
+[setting.mod_patcher_verbose_log]
+type = "bool"
+default = false
+module = "edg_mod_patcher"
+label = "Verbose patch logging"
+description = "On: logs each loaded patch file and every patched target file in anvil.log."
+affects_gameplay = false
+advanced = true
+restart = true
+
+# ---- edg_special_units ----
+
+[setting.special_units_definition_dir]
+type = "string"
+default = "common/edg_special_units"
+module = "edg_special_units"
+label = "Definitions folder"
+description = "The mod folder scanned for *.txt special unit definitions across enabled mods. Empty: disables scanning."
+affects_gameplay = true
+restart = true
+
+[setting.special_units_dump]
+type = "bool"
+default = false
+module = "edg_special_units"
+label = "Log matched regiments (diagnostic)"
+description = "On: logs up to 64 matched regiments per session for diagnostics."
+affects_gameplay = false
+advanced = true
+restart = true
+
+# ---- edg_script_ext ----
+
+[setting.script_ext_debug_log]
+type = "bool"
+default = false
+module = "edg_script_ext"
+label = "Script extension diagnostic logging"
+description = "On: logs detailed parse and execution traces of custom script effects to anvil.log (rate-limited)."
+affects_gameplay = false
+advanced = true
+restart = false
+
+# ---- edg_power_rules ----
+
+[setting.power_rules_debug_log]
+type = "bool"
+default = false
+module = "edg_power_rules"
+label = "Power rules diagnostic logging"
+description = "On: logs rule parsing, country updates, and diplomatic expense adjustments to anvil.log (rate-limited)."
+affects_gameplay = false
+advanced = true
+restart = false
+
+# ---- edg_map_modes ----
+
+[setting.map_modes_dev_clicks_max]
+type = "int"
+default = 30
+min = 5
+max = 200
+module = "edg_map_modes"
+label = "Development clicks color cap"
+description = "Number of development clicks that reaches the deepest green shade in the Development Clicks map mode."
+affects_gameplay = false
+restart = false
+
+[setting.map_modes_unrelated_land_grey]
+type = "bool"
+default = true
+module = "edg_map_modes"
+label = "Mute unrelated land to grey"
+description = "On: colours unrelated land provinces muted grey in Core Map and Special Modifiers/Buildings mode. Off: keeps political colours."
+affects_gameplay = false
+restart = false
+
+[setting.map_modes_debug_log]
+type = "bool"
+default = false
+module = "edg_map_modes"
+label = "Map modes diagnostic logging"
+description = "On: writes timing and reload diagnostics for EDG Map Modes to anvil.log."
+affects_gameplay = false
+advanced = true
+restart = false
+
+# ---- edg_building_actions ----
+
+[setting.building_actions_debug_log]
+type = "bool"
+default = false
+module = "edg_building_actions"
+label = "Building actions diagnostic logging"
+description = "On: logs triggered building lifecycle on_actions (building key, province ID, cost) to anvil.log (rate-limited)."
+affects_gameplay = false
+advanced = true
+restart = false

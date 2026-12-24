@@ -1,0 +1,57 @@
+status = "checked"
+
+[text]
+"Unified native Anvil plugin suite for EDG Expand (EU4 1.37.5): combines key-level script patching, independent special units, custom script effects, diplomatic upkeep power rules, and read-only custom map modes in a single modular DLL." = "适用于归墟之门拓展（EU4 1.37.5）的一体化原生 Anvil 插件套件：将键级脚本覆写、独立特殊兵种、自定义脚本效果、外交维护规则与只读自定义地图模式整合至单一模块化 DLL 中。"
+
+# Module groups & module descriptions
+"Gameplay" = "玩法与脚本模块"
+"Interface" = "界面与只读模块"
+"Fixes" = "引擎稳定性修复"
+"EDG Engine Fixes" = "EDG 引擎稳定性修复"
+"Non-gameplay EU4 engine stability fixes: prevents the vanilla duplicate-localisation _alloca stack overflow crash (0xC00000FD) when loading large mod stacks." = "不影响玩法的 EU4 引擎稳定性修复：解决大型模组叠加时原版重复本地化查重循环 _alloca 导致的启动栈溢出闪退（0xC00000FD）。"
+"EDG Mod Patcher" = "EDG 键级脚本覆写"
+"Key-level Clausewitz AST script patcher: scans edg_anvil_patches/{missions,events,decisions,common}/*.txt across enabled mods and mounts patched virtual files via in-memory STORE-ZIP." = "键级 Clausewitz AST 脚本覆写引擎：扫描所有已启用模组中的 edg_anvil_patches/{missions,events,decisions,common}/*.txt，并通过内存 STORE-ZIP 置顶挂载合成后的虚拟脚本。"
+"EDG Special Units" = "EDG 特殊兵种框架"
+"Independent instance-level special unit framework: scans common/edg_special_units/*.txt, supports macro builder rows, training queue persistence, custom recruit costs, estates_preload cap/license modifiers, custom DDS bands, and num_of_special_units." = "独立实例级特殊兵种框架：扫描 common/edg_special_units/*.txt，支持宏建造器动态招募行、训练队列持久化、自定义招募消耗、原生 estates_preload 许可与上限修正、自定义 DDS 联队底条及 num_of_special_units 触发器。"
+"EDG Script Extensions" = "EDG 原生脚本拓展"
+"Native custom script effect framework providing edg_add_value_from_var with fixed-point arithmetic pipeline, dynamic scope resolution, native export_to_variable reads, and direct resource/government-power/variable writers." = "原生自定义脚本效果框架：提供 edg_add_value_from_var，支持定点数运算管道、动态作用域解析、原版属性导出以及资源/政府进度条/变量写入。"
+"EDG Power Rules" = "EDG 点数与外交规则引擎"
+"Native diplomatic relations upkeep and monthly monarch power rule engine providing edg_set_dip_upkeep_rule with minimum monthly diplomatic power floor, penalty scaling/cap/exemption, synchronized tooltips, and alert adjustment." = "原生外交关系维护与月度君主点数规则引擎：提供 edg_set_dip_upkeep_rule 效果接口，支持月度外交点保底、超出外交关系惩罚缩放/封顶/免除，并同步修正悬停提示与顶部警报。"
+"EDG Map Modes" = "EDG 自定义地图模式"
+"Read-only custom map modes: Core Map with selected-country switching, Special Province Modifiers/Buildings with owned-only overlay filtering, and Development Clicks direct-memory gradient map." = "只读自定义地图模式合集：支持点选切国的核心地图、支持本国拥有动态筛选的特有修正与建筑地图，以及直读内存的提升发展度次数渐变地图。"
+"EDG Building Actions" = "EDG 建筑生命周期事件总线"
+"Native building lifecycle on_actions bus (on_built, on_destroyed, on_obsolete, on_construction_started, on_construction_canceled) written directly in common/on_actions/*.txt, with edg_action_building context trigger." = "原生建筑生命周期 on_actions 事件总线：支持直接在 common/on_actions/*.txt 中编写 on_built、on_destroyed、on_obsolete、on_construction_started、on_construction_canceled，并配套 edg_action_building 触发器。"
+
+# Settings: edg_mod_patcher
+"Patch root folder" = "补丁根目录名"
+"Parallel folder inside enabled mods scanned for *.txt patch files." = "在所有已启用模组内扫描 *.txt 补丁文件的平行根目录。"
+"Dump patched files" = "导出合成后脚本"
+"On: writes every synthesized patched file to anvil/data/edg-expand-core/mod_patcher/dump/ for diff inspection." = "开启后将所有合成后的虚拟脚本导出到 anvil/data/edg-expand-core/mod_patcher/dump/ 以便对比排查。"
+"Verbose patch logging" = "详细补丁日志"
+"On: logs each loaded patch file and every patched target file in anvil.log." = "开启后在 anvil.log 中逐条记录加载的补丁文件与命中改写的目标脚本。"
+
+# Settings: edg_special_units
+"Definitions folder" = "兵种定义目录"
+"The mod folder scanned for *.txt special unit definitions across enabled mods. Empty: disables scanning." = "在所有已启用模组中扫描 *.txt 特殊兵种定义的相对目录。留空则禁用扫描。"
+"Log matched regiments (diagnostic)" = "记录匹配的联队日志（诊断）"
+"On: logs up to 64 matched regiments per session for diagnostics." = "开启后每局最多记录 64 条特殊兵种联队匹配日志以便排查。"
+
+# Settings: edg_script_ext
+"Script extension diagnostic logging" = "脚本拓展诊断日志"
+"On: logs detailed parse and execution traces of custom script effects to anvil.log (rate-limited)." = "开启后向 anvil.log 记录自定义脚本效果的解析与执行明细（带速率限制）。"
+
+# Settings: edg_power_rules
+"Power rules diagnostic logging" = "点数规则诊断日志"
+"On: logs rule parsing, country updates, and diplomatic expense adjustments to anvil.log (rate-limited)." = "开启后向 anvil.log 记录规则解析、国家状态变更与外交维护减免明细（带速率限制）。"
+
+# Settings: edg_map_modes
+"Development clicks color cap" = "提升发展度次数色阶上限"
+"Number of development clicks that reaches the deepest green shade in the Development Clicks map mode." = "“提升发展度次数”地图中达到最深绿色所需的点击次数上限。"
+"Mute unrelated land to grey" = "无关陆地置灰"
+"On: colours unrelated land provinces muted grey in Core Map and Special Modifiers/Buildings mode. Off: keeps political colours." = "开启时在核心地图与特有修正/建筑地图中将无关陆地染成中性灰；关闭时保留原政治地图底色。"
+"Map modes diagnostic logging" = "地图模式诊断日志"
+"On: writes timing and reload diagnostics for EDG Map Modes to anvil.log." = "开启后向 anvil.log 记录 EDG 地图模式的耗时与配置热重载日志。"
+
+# Settings: edg_building_actions
+"Building actions diagnostic logging" = "建筑事件总线诊断日志"
+"On: logs triggered building lifecycle on_actions (building key, province ID, cost) to anvil.log (rate-limited)." = "开启后向 anvil.log 记录建筑生命周期 on_actions 的触发明细（建筑键名、省份 ID、造价，带速率限制）。"
