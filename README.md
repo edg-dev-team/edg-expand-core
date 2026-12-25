@@ -80,3 +80,8 @@ py -3 tools\install_plugin.py --game "D:\steam\steamapps\common\Europa Universal
 py -3 tools\install_plugin.py --game "D:\steam\steamapps\common\Europa Universalis IV" install --src plugins\edg_expand_core\build\plugin\edg-expand-core
 py -3 tools\anvil_check.py --anvil downloads\anvil-sdk-v1.28.0\_extracted\bin\anvil.exe game --game "D:\steam\steamapps\common\Europa Universalis IV" --user-dir _userdir_vanilla --format json
 ```
+
+## 开源协议与免责声明
+
+- 本项目源码基于 [MIT License](LICENSE) 开源。
+- **非官方免责声明**：本项目为面向《欧陆风云4》（Europa Universalis IV）及 Anvil 生态的社区非官方模组插件，与 Paradox Interactive AB 无任何官方关联、背书或授权关系。仓库中不包含任何原版游戏二进制文件、原始字节片段或受版权保护的游戏资产（所有符号校验均基于 SHA-256 摘要），仅供技术学习与个人游戏体验扩展，使用风险由使用者自行承担。
