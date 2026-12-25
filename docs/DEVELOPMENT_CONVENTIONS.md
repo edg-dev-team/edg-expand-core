@@ -21,6 +21,7 @@
 | 独立实例级特殊兵种生态（联队实例、宏建造器、招募消耗、底条与存档 `cat=`） | `src/modules/edg_special_units/` | 内部继续按 `types`/`state`/`definitions`/`runtime_store`/`script_hooks`/`ui_combat_hooks`/`macro_queue_hooks` 拆分 |
 | 纯只读界面/地图拓展（`affects_gameplay = false`，不改校验和，兼容铁人） | `src/modules/edg_map_modes/` | 必须保持严格只读，延迟至 `ANVIL_EVENT_PLUGINS_LOADED` 绑定 `anvil-map` / `anvil-overlay` |
 | 非玩法引擎稳定性/崩溃修复（`affects_gameplay = false`，不改校验和） | `src/modules/edg_engine_fixes/` | 例：原版重复本地化 `_alloca` 栈溢出（`0x16FB1C0`）修复；严禁影响玩法数值或校验和 |
+| 原版脚本/数据库加载器与玩法硬编码 Bug 修复（`affects_gameplay = true`，铁人/联机 opt-in） | `src/modules/edg_vanilla_fixes/` | 例：`common/peace_treaties` 单文件多条约循环修复（`0x9D33D0`）、`common/government_mechanics` Pass 1 `range_modifier` 块跳过修复（`0x7B7FE0`） |
 | 全新独立机制域（与现有 5 个域均无重叠，且需独立开关） | 新建 `src/modules/<new_domain>/` | 同步在 `plugin.toml` 追加 `[[modules]]` 并遵循下文 4 步接入规范 |
 
 ---

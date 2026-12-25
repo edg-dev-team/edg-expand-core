@@ -17,9 +17,11 @@ SUITES = [
     ("edg_mod_patcher", TESTS_DIR / "edg_mod_patcher" / "test_patch_engine.cpp", ROOT / "src" / "modules" / "edg_mod_patcher"),
     ("edg_script_ext", TESTS_DIR / "edg_script_ext" / "test_value_expr.cpp", ROOT / "src" / "modules" / "edg_script_ext"),
     ("edg_script_ext_formula", TESTS_DIR / "edg_script_ext" / "test_formula_expr.cpp", ROOT / "src" / "modules" / "edg_script_ext"),
+    ("edg_script_ext_primitives", TESTS_DIR / "edg_script_ext" / "test_primitive_logic.cpp", ROOT / "src" / "modules" / "edg_script_ext"),
     ("edg_power_rules", TESTS_DIR / "edg_power_rules" / "test_power_rule_math.cpp", ROOT / "src" / "modules" / "edg_power_rules"),
     ("edg_map_modes", TESTS_DIR / "edg_map_modes" / "test_edg_map_modes.cpp", ROOT / "src" / "modules" / "edg_map_modes"),
     ("edg_building_actions", TESTS_DIR / "edg_building_actions" / "test_building_filter.cpp", ROOT / "src" / "modules" / "edg_building_actions"),
+    ("edg_vanilla_fixes", TESTS_DIR / "edg_vanilla_fixes" / "test_vanilla_fixes.cpp", ROOT / "src" / "modules" / "edg_vanilla_fixes"),
 ]
 
 

@@ -49,7 +49,7 @@ plugins/edg_expand_core/
 |---|---|---|---|
 | `edg_mod_patcher` | Gameplay | `true`（ironman/MP `opt-in`） | 扫描 `edg_anvil_patches/` 并通过内存 STORE-ZIP 置顶挂载改写后的脚本 |
 | `edg_special_units` | Gameplay | `true`（ironman/MP `opt-in`） | 扫描 `common/edg_special_units/*.txt`，支持宏建造器、自定义消耗与底条 |
-| `edg_script_ext` | Gameplay | `true`（ironman/MP `opt-in`） | 提供 `edg_add_value_from_var`、`edg_transfer_var`、`edg_eval_var`、`edg_check_var_expr` 定点数表达式与跨作用域原语 |
+| `edg_script_ext` | Gameplay | `true`（ironman/MP `opt-in`） | 提供定点数公式/跨作用域变量、参数化焚掠、运行期 `#` 动态修正/Flag 同步、递归属国链/在建状态高速查询与批量部队生成/改装/俘获共 12 个原生 Effect/Trigger |
 | `edg_power_rules` | Gameplay | `true`（ironman/MP `opt-in`） | 提供 `edg_set_dip_upkeep_rule` 与月度外交维护/警报同步 Hook |
 | `edg_building_actions` | Gameplay | `true`（ironman/MP `opt-in`） | 原生建筑生命周期 `on_actions` 事件总线（`on_built` 等 5 类，直写 `common/on_actions/*.txt`）与 `edg_action_building` |
 | `edg_map_modes` | Interface | `false`（纯只读） | 核心地图、特有修正与建筑、提升发展度次数（延迟至 `anvil.plugins_loaded` 绑定 `anvil-map`） |

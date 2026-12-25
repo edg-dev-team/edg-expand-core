@@ -9,7 +9,7 @@
 | 模块 (`[[modules]]`) | 玩法影响 | 对外接口 / 配置入口 | 详细分文档 |
 |---|---|---|---|
 | **通用守卫** | — | `has_dlc = "anvil:edg-expand-core"`（无插件环境降级判断） | — |
-| `edg_script_ext` | `true` | Effect：`edg_add_value_from_var`、`edg_transfer_var`、`edg_eval_var`<br>Trigger：`edg_check_var_expr` | [edg_script_ext.md](edg_script_ext.md) |
+| `edg_script_ext` | `true` | Effect：`edg_add_value_from_var`、`edg_transfer_var`、`edg_eval_var`、`edg_raze_province`、`edg_sync_dynamic_modifier`、`edg_sync_dynamic_flag`、`edg_manipulate_units`<br>Trigger：`edg_check_var_expr`、`edg_can_raze_province`、`edg_has_dynamic_flag`、`edg_subject_chain_holds`、`edg_has_any_construction` | [edg_script_ext.md](edg_script_ext.md) |
 | `edg_power_rules` | `true` | Effect：`edg_set_dip_upkeep_rule` | [edg_power_rules.md](edg_power_rules.md) |
 | `edg_building_actions` | `true` | `common/on_actions/*.txt`：`on_built` / `on_destroyed` / `on_obsolete` / `on_construction_started` / `on_construction_canceled`<br>Trigger：`edg_action_building` | [edg_building_actions.md](edg_building_actions.md) |
 | `edg_mod_patcher` | `true` | 目录：`edg_anvil_patches/{missions,events,decisions,common/*}/*.txt` | [edg_mod_patcher.md](edg_mod_patcher.md) |
@@ -58,8 +58,8 @@ edg_add_value_from_var = {
 }
 ```
 
-- **支持的 `target`**：`treasury`（`ducats`/`cash`/`gold`）、`adm_power`（`adm`）、`dip_power`（`dip`）、`mil_power`（`mil`）、`prestige`、`legitimacy`、`republican_tradition`、`horde_unity`、`devotion`、`meritocracy`、`reform_progress`（`government_reform_progress`）、`government_power`（`gov_power`）、`stability`、`army_tradition`、`navy_tradition`、`corruption`、`war_exhaustion`、`manpower`、`absolutism`、`var:<变量名>`。
-- **支持的 `export`**：全部 EU4 原生 `export_to_variable` 国家/省份键，外加 `modifier:<修正键>`、`gov_power:<进度条名>`、`gov_power:<机制名>/<进度条名>`（或冒号 `:` 分隔）、`trigger_value:<触发器名>`。
+- **支持的 `target`**：`treasury`（`ducats`/`cash`/`gold`）、`adm_power`（`adm`）、`dip_power`（`dip`）、`mil_power`（`mil`）、`prestige`、`legitimacy`、`republican_tradition`、`horde_unity`、`devotion`、`meritocracy`、`reform_progress`（`government_reform_progress`）、`government_power`（`gov_power`）、`stability`、`army_tradition`、`navy_tradition`、`corruption`、`war_exhaustion`、`manpower`、`absolutism`、`var:<变量名>`，以及省份直写目标 `base_tax`、`base_production`（`base_prod`）、`base_manpower`（`base_mp`）、`local_autonomy`（`autonomy`）、`devastation`。
+- **支持的 `export`**：全部 EU4 原生 `export_to_variable` 国家/省份键，外加 `modifier:<修正键>`、`gov_power:<进度条名>`、`gov_power:<机制名>/<进度条名>`（或冒号 `:` 分隔）、`trigger_value:<触发器名>`、省份直读键（`base_tax`/`base_production`/`base_manpower`/`development`/`local_autonomy`/`devastation`/`loot`）以及国家级省份发展度高速聚合键（`owned_base_tax`/`owned_base_production`/`owned_base_manpower`/`owned_development` 与 `occupied_enemy_base_tax`/`occupied_enemy_base_production`/`occupied_enemy_base_manpower`/`occupied_enemy_development`/`occupied_enemy_provinces`）。
 
 ### 1.2 `edg_transfer_var`（跨作用域变量搬运）
 
@@ -136,6 +136,95 @@ edg_check_var_expr = "var:my_score >= export:ROOT.monthly_income * 2"
 - **运算符**：`()`、一元 `- !`、`* / %`、`+ -`、`== != < <= > >=`、`&& ||`（短路求值）、三元 `cond ? a : b`。
 - **内置函数**：`floor(x)`、`ceil(x)`、`round(x)`、`trunc(x)`、`abs(x)`、`min(a, b, ...)`、`max(a, b, ...)`、`clamp(x, lo, hi)`、`if(cond, a, b)`、`exists(var:x)`、`default(var:x, fallback)`。
 - **链式作用域**：`var:` 与 `export:` 均支持多级链式前缀，如 `var:ROOT.overlord.my_var`、`export:owner.capital_scope.development`、`var:event_target:foo.score`。
+
+### 1.6 `edg_raze_province` & `edg_can_raze_province`（参数化省份焚掠）
+
+```paradox
+edg_raze_province = {
+    who = ROOT
+    all_eligible = no               # yes：国家作用域一键焚掠全部符合条件的自有省份
+    allow_core = no                 # yes：允许核心省焚掠
+    ignore_cooldown = no            # yes：无视冷却修正与 20 年时间戳
+    apply_cooldown_modifier = yes   # no：不挂 province_razed 且默认不锁 20 年时间戳
+    cooldown_days = 7300
+    use_raze_power_gain = yes
+    respect_mil_tech_decay = yes
+    power_multiplier = "1.0"
+    unity_per_dev = 0.5
+    gold_per_dev = 0
+    grant_core = none               # none | territorial | full
+    fire_on_raze = yes
+    save_razed_dev_to = razed_dev
+}
+
+edg_can_raze_province = {
+    who = ROOT
+    any_owned = no                  # yes：全国存在至少一个可焚掠省份
+    allow_core = no
+    ignore_cooldown = no
+}
+```
+
+### 1.7 `edg_sync_dynamic_modifier`、`edg_sync_dynamic_flag` & `edg_has_dynamic_flag`（运行期 `#` 键名插值）
+
+```paradox
+edg_sync_dynamic_modifier = {
+    pattern = "EDG_SMO_revolution_rank_modifier_#"
+    mode = binary                   # tier（互斥单档 [min..max]）| binary（1,2,4..max_bit 二进制位组合）
+    expr = "var:EDG_SMO_revolution_rank"
+    min = 1
+    max = 64
+    duration = -1
+    permanent = no                  # 省份修正是否挂为永久修正
+}
+
+edg_sync_dynamic_flag = {
+    pattern = "EDG_BOH_tarot_card_index_link_#_flag"
+    clear_min = 0
+    clear_max = 21
+    index = "var:EDG_BOH_tarot_card_index"
+    action = set                    # set | clear
+}
+
+edg_has_dynamic_flag = {
+    pattern = "EDG_BOH_tarot_unlocked_#_flag"
+    index = "var:EDG_BOH_check_card_id"
+}
+```
+
+### 1.8 `edg_subject_chain_holds` & `edg_has_any_construction`（高速指针链与在建查询触发器）
+
+```paradox
+edg_subject_chain_holds = {
+    who = ROOT
+    max_depth = 8                   # 递归穿透任意层级附庸/殖民领链条
+    include_self = yes
+    include_tributary = no
+    require_controlled = no
+}
+
+edg_has_any_construction = {
+    exclude = "missionary culture"  # 默认检测全部民事/行政工程，可按类别 include / exclude
+    include_military = no
+}
+```
+
+### 1.9 `edg_manipulate_units`（陆海军批量生成 / 移除 / 原地改装 / 比例俘获）
+
+```paradox
+edg_manipulate_units = {
+    mode = refit                    # spawn | kill | refit | capture
+    owner = ROOT
+    where = 101                     # 支持省份数字 ID 或作用域链（默认当前省或首都）
+    # from = FROM                   # capture 模式来源国
+    unit_category = heavy_ship      # infantry..transport | any | all_land | all_navy
+    special_type = man_of_war       # 支持全部 23 类原版特殊陆海军兵种
+    amount = all                    # 常量 / 公式 / all（capture 模式可用 ratio = "0.25"）
+    whole_country = no
+    remove_from_target = no
+    save_count_to = refitted_ships
+}
+```
 
 ---
 

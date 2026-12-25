@@ -15,6 +15,7 @@
 
 #include "modules/edg_building_actions/module.hpp"
 #include "modules/edg_engine_fixes/module.hpp"
+#include "modules/edg_vanilla_fixes/module.hpp"
 #include "modules/edg_map_modes/module.hpp"
 #include "modules/edg_mod_patcher/module.hpp"
 #include "modules/edg_power_rules/module.hpp"
@@ -40,6 +41,9 @@ public:
 
         // 0. Non-gameplay engine stability fixes (must be active before localisation load)
         mark("edg_engine_fixes", edg::engine_fixes::init(ctx));
+
+        // 0b. Vanilla script/database loader bug fixes (must be active before common/ DB load)
+        mark("edg_vanilla_fixes", edg::vanilla_fixes::init(ctx));
 
         // 1. VFS script patcher (hooks init_vfs_and_mods before script parsing)
         mark("edg_mod_patcher", edg::mod_patcher::init(ctx));

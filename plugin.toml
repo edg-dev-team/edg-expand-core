@@ -98,6 +98,15 @@ group = "Fixes"
 affects_gameplay = false
 
 [[modules]]
+id = "edg_vanilla_fixes"
+name = "EDG Vanilla Fixes"
+description = "Targeted vanilla EU4 1.37.5 script/database loader bug fixes: restores multi-entry file loading in common/peace_treaties and fixes Pass 1 range_modifier brace desync in common/government_mechanics."
+group = "Fixes"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"
+
+[[modules]]
 id = "edg_building_actions"
 name = "EDG Building Actions"
 description = "Native building lifecycle on_actions bus (on_built, on_destroyed, on_obsolete, on_construction_started, on_construction_canceled) written directly in common/on_actions/*.txt, with edg_action_building context trigger."

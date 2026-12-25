@@ -41,6 +41,41 @@ void init_game_layout(anvil::Host& host) {
 
     g_layout.root_emperor = static_cast<std::size_t>(host.value(sym::root_emperor_site, "emperor"));
     g_layout.root_rev_target = static_cast<std::size_t>(host.value(sym::root_rev_target_site, "rev_target"));
+    g_layout.root_current_date = static_cast<std::size_t>(host.value(sym::root_date_site, "date"));
+
+    g_layout.country_flags = static_cast<std::size_t>(host.value(sym::country_flags_site, "flags"));
+    g_layout.province_flags = static_cast<std::size_t>(host.value(sym::province_flags_site, "flags"));
+    g_layout.flags_vec_begin = static_cast<std::size_t>(host.value(sym::flags_vector_site, "begin"));
+    g_layout.flags_vec_end = static_cast<std::size_t>(host.value(sym::flags_vector_site, "end"));
+
+    g_layout.province_base_mp = static_cast<std::size_t>(host.value(sym::province_base_mp_site, "mp"));
+    g_layout.province_base_tax = static_cast<std::size_t>(host.value(sym::province_base_tax_site, "tax"));
+    g_layout.province_base_prod = static_cast<std::size_t>(host.value(sym::province_base_prod_site, "prod"));
+    g_layout.province_autonomy = static_cast<std::size_t>(host.value(sym::province_autonomy_site, "autonomy"));
+    g_layout.province_devastation = static_cast<std::size_t>(host.value(sym::province_devastation_site, "devastation"));
+    g_layout.province_cores_begin = static_cast<std::size_t>(host.value(sym::province_cores_site, "cores_begin"));
+    g_layout.province_cores_end = static_cast<std::size_t>(host.value(sym::province_cores_site, "cores_end"));
+    g_layout.province_tcores_begin = static_cast<std::size_t>(host.value(sym::province_terr_cores_site, "tcores_begin"));
+    g_layout.province_tcores_end = static_cast<std::size_t>(host.value(sym::province_terr_cores_site, "tcores_end"));
+    g_layout.province_constructions = static_cast<std::size_t>(host.value(sym::province_construction_list, "head"));
+    g_layout.province_units = static_cast<std::size_t>(host.value(sym::province_units_site, "units"));
+    g_layout.province_loot = static_cast<std::size_t>(host.value(sym::province_loot_site, "loot"));
+    g_layout.province_last_razed = static_cast<std::size_t>(host.value(sym::province_raze_fields_site, "last_razed"));
+    g_layout.province_razed_by = static_cast<std::size_t>(host.value(sym::province_raze_fields_site, "razed_by"));
+
+    g_layout.country_capital = static_cast<std::size_t>(host.value(sym::country_and_province, "capital"));
+    g_layout.country_overlord = static_cast<std::size_t>(host.value(sym::country_overlord_site, "overlord"));
+    g_layout.subject_type_non_sov_a = static_cast<std::size_t>(host.value(sym::subject_type_non_sovereign_site, "flag_a"));
+    g_layout.subject_type_non_sov_b = static_cast<std::size_t>(host.value(sym::subject_type_non_sovereign_site, "flag_b"));
+    g_layout.country_owned_provs_data = static_cast<std::size_t>(host.value(sym::country_owned_provs_site, "data"));
+    g_layout.country_owned_provs_count = static_cast<std::size_t>(host.value(sym::country_owned_provs_site, "count"));
+    g_layout.country_preferred_units = static_cast<std::size_t>(host.value(sym::country_preferred_units_site, "models"));
+    g_layout.unit_subunits_begin = static_cast<std::size_t>(host.value(sym::unit_strength, "begin"));
+    g_layout.unit_subunits_end = static_cast<std::size_t>(host.value(sym::unit_strength, "end"));
+    g_layout.unit_combat = static_cast<std::size_t>(host.value(sym::unit_combat_site, "combat"));
+    g_layout.unit_owner = static_cast<std::size_t>(host.value(sym::unit_owner_site, "owner"));
+    g_layout.subunit_def = static_cast<std::size_t>(host.value(sym::regiment_branch, "definition"));
+    g_layout.subunit_branch = static_cast<std::size_t>(host.value(sym::regiment_branch, "branch"));
 
     g_layout.country_vars = static_cast<std::size_t>(host.value(sym::country_variables, "variables"));
     g_layout.var_list_head = static_cast<std::size_t>(host.value(sym::variable_list, "head"));

@@ -38,6 +38,7 @@ anvil_add_plugin(${PROJECT_NAME}
         src/modules/edg_power_rules/edg_power_rules.cpp
         src/modules/edg_map_modes/edg_map_modes.cpp
         src/modules/edg_engine_fixes/edg_engine_fixes.cpp
+        src/modules/edg_vanilla_fixes/edg_vanilla_fixes.cpp
         src/modules/edg_building_actions/edg_building_actions.cpp
 )
 

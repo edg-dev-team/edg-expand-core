@@ -121,3 +121,33 @@ description = "On: logs triggered building lifecycle on_actions (building key, p
 affects_gameplay = false
 advanced = true
 restart = false
+
+# ---- edg_vanilla_fixes ----
+
+[setting.vanilla_fixes_peace_treaties_multi_entry]
+type = "bool"
+default = true
+module = "edg_vanilla_fixes"
+label = "Peace treaties multi-entry file loading"
+description = "On: fixes vanilla CPeaceTreatyDataBase::Read stopping after the first treaty in each common/peace_treaties/*.txt file."
+affects_gameplay = true
+restart = true
+
+[setting.vanilla_fixes_gov_mech_range_modifier_preload]
+type = "bool"
+default = true
+module = "edg_vanilla_fixes"
+label = "Government mechanics Pass 1 range_modifier fix"
+description = "On: skips range_modifier and unhandled braced blocks during Pass 1 preload of common/government_mechanics/*.txt so subsequent powers and mechanics register their monthly/gain modifiers properly."
+affects_gameplay = true
+restart = true
+
+[setting.vanilla_fixes_debug_log]
+type = "bool"
+default = false
+module = "edg_vanilla_fixes"
+label = "Vanilla fixes diagnostic logging"
+description = "On: logs multi-entry peace treaty files and skipped Pass 1 government mechanic power blocks to anvil.log (rate-limited)."
+affects_gameplay = false
+advanced = true
+restart = false
