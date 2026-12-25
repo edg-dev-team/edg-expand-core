@@ -39,6 +39,12 @@ enum class TargetKind : std::uint8_t {
     WarExhaustion,
     Manpower,
     Absolutism,
+    // P4: Direct province stat targets
+    BaseTax,
+    BaseProduction,
+    BaseManpower,
+    LocalAutonomy,
+    Devastation,
 };
 
 enum class ApplyMode : std::uint8_t {
@@ -94,16 +100,29 @@ inline TargetKind parse_target_kind(std::string_view raw, std::string& out_var_n
     if (low == "war_exhaustion") return TargetKind::WarExhaustion;
     if (low == "manpower") return TargetKind::Manpower;
     if (low == "absolutism") return TargetKind::Absolutism;
+    if (low == "base_tax") return TargetKind::BaseTax;
+    if (low == "base_production" || low == "base_prod") return TargetKind::BaseProduction;
+    if (low == "base_manpower" || low == "base_mp") return TargetKind::BaseManpower;
+    if (low == "local_autonomy" || low == "autonomy") return TargetKind::LocalAutonomy;
+    if (low == "devastation") return TargetKind::Devastation;
 
     return TargetKind::Invalid;
 }
 
+inline bool target_is_province_only(TargetKind kind) noexcept {
+    return kind == TargetKind::BaseTax || kind == TargetKind::BaseProduction ||
+           kind == TargetKind::BaseManpower || kind == TargetKind::LocalAutonomy ||
+           kind == TargetKind::Devastation;
+}
+
 inline bool target_is_integer_only(TargetKind kind) noexcept {
-    return kind == TargetKind::AdmPower || kind == TargetKind::DipPower || kind == TargetKind::MilPower;
+    return kind == TargetKind::AdmPower || kind == TargetKind::DipPower || kind == TargetKind::MilPower ||
+           kind == TargetKind::BaseTax || kind == TargetKind::BaseProduction || kind == TargetKind::BaseManpower;
 }
 
 inline bool target_positive_is_bad(TargetKind kind) noexcept {
-    return kind == TargetKind::Corruption || kind == TargetKind::WarExhaustion;
+    return kind == TargetKind::Corruption || kind == TargetKind::WarExhaustion ||
+           kind == TargetKind::LocalAutonomy || kind == TargetKind::Devastation;
 }
 
 inline std::string target_display_name(const CompiledAddValueEffect& eff, bool zh) {
@@ -135,6 +154,11 @@ inline std::string target_display_name(const CompiledAddValueEffect& eff, bool z
     case TargetKind::WarExhaustion: return zh ? "厌战度" : "War Exhaustion";
     case TargetKind::Manpower: return zh ? "人力（千）" : "Manpower (k)";
     case TargetKind::Absolutism: return zh ? "专制度" : "Absolutism";
+    case TargetKind::BaseTax: return zh ? "基础税收" : "Base Tax";
+    case TargetKind::BaseProduction: return zh ? "基础生产" : "Base Production";
+    case TargetKind::BaseManpower: return zh ? "基础人力" : "Base Manpower";
+    case TargetKind::LocalAutonomy: return zh ? "当地自治度" : "Local Autonomy";
+    case TargetKind::Devastation: return zh ? "荒废度" : "Devastation";
     case TargetKind::Invalid: break;
     }
     return zh ? "未知数值" : "Value";
@@ -278,6 +302,57 @@ inline void execute_add_value_from_var(void* compiled, void* scope) {
         }
         const std::int32_t next32 = static_cast<std::int32_t>(std::clamp<std::int64_t>(next, kFixedMin32, kFixedMax32));
         (void)write_scope_variable(cur, eff->target_var_name, next32);
+        return;
+    }
+
+    if (target_is_province_only(eff->target)) {
+        if (cur.province == 0) return;
+        void* prov = reinterpret_cast<void*>(cur.province);
+        switch (eff->target) {
+        case TargetKind::BaseTax:
+        case TargetKind::BaseProduction:
+        case TargetKind::BaseManpower: {
+            const std::size_t off = (eff->target == TargetKind::BaseTax) ? g_layout.province_base_tax
+                                  : (eff->target == TargetKind::BaseProduction) ? g_layout.province_base_prod
+                                                                                : g_layout.province_base_mp;
+            std::int32_t cur_dev = 0;
+            if (!safe_read(cur.province + off, cur_dev)) return;
+            const std::int64_t quant_milli = (eval.value_milli / kFixedScale) * kFixedScale;
+            std::int64_t next_milli = (eff->mode == ApplyMode::Set) ? quant_milli : (static_cast<std::int64_t>(cur_dev) + quant_milli);
+            if (next_milli < 1000) next_milli = 1000;
+            if (next_milli > 999000) next_milli = 999000;
+            const std::int32_t next32 = static_cast<std::int32_t>(next_milli);
+            if (next32 != cur_dev) {
+                if (eff->target == TargetKind::BaseTax) call_prov_set_base_tax_seh(prov, next32);
+                else if (eff->target == TargetKind::BaseProduction) call_prov_set_base_prod_seh(prov, next32);
+                else call_prov_set_base_mp_seh(prov, next32);
+            }
+            break;
+        }
+        case TargetKind::LocalAutonomy: {
+            if (eff->mode == ApplyMode::Set) {
+                const std::int32_t next_a = static_cast<std::int32_t>(std::clamp<std::int32_t>(clamped_milli, 0, 100000));
+                call_prov_set_autonomy_seh(prov, next_a);
+            } else if (clamped_milli != 0) {
+                call_prov_add_autonomy_seh(prov, clamped_milli);
+            }
+            break;
+        }
+        case TargetKind::Devastation: {
+            std::int32_t cur_d = 0;
+            if (!safe_read(cur.province + g_layout.province_devastation, cur_d)) return;
+            const std::int64_t next_d = (eff->mode == ApplyMode::Set)
+                                            ? static_cast<std::int64_t>(clamped_milli)
+                                            : (static_cast<std::int64_t>(cur_d) + clamped_milli);
+            const std::int32_t next32 = static_cast<std::int32_t>(std::clamp<std::int64_t>(next_d, 0, 100000));
+            if (safe_write(cur.province + g_layout.province_devastation, next32)) {
+                call_prov_refresh_modifiers_seh(prov);
+            }
+            break;
+        }
+        default:
+            break;
+        }
         return;
     }
 
@@ -431,6 +506,11 @@ inline void execute_add_value_from_var(void* compiled, void* scope) {
         break;
     }
     case TargetKind::ScriptVariable:
+    case TargetKind::BaseTax:
+    case TargetKind::BaseProduction:
+    case TargetKind::BaseManpower:
+    case TargetKind::LocalAutonomy:
+    case TargetKind::Devastation:
     case TargetKind::Invalid:
         break;
     }

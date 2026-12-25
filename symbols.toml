@@ -736,6 +736,390 @@ size = 21
 signature = "void (void* country, const std::int32_t* fixed_val)"
 note = "CCountry::AddAbsolutism (clamps [0, max_absolutism] natively)"
 
+# --- Dynamic Flags, Timed Modifiers, Raze, Subject Chains & Unit Manipulation (P1-P5) ---
+
+[symbol.flag_intern]
+memory = "code"
+rva = 0x737EA0
+sha256 = "7E54D87508DC66748DFE7A11115B931503111FC5E94D3080B02675A095671E9D"
+size = 18
+signature = "std::uint16_t (const void* name_str)"
+note = "CFlagTable::Intern (resolves/creates 16-bit flag ID from EU4 std::string)"
+
+[symbol.flags_set]
+memory = "code"
+rva = 0x7371F0
+sha256 = "5F48139E84D9BE1BF7E15307619B4A130456C30F5230CCF063DA8E11A00E05C9"
+size = 16
+signature = "void (void* flags, std::uint16_t flag_id, std::int32_t date_val)"
+note = "CFlags::SetFlag (stamps current date when passed sentinel 0x29C77F8)"
+
+[symbol.flags_clear]
+memory = "code"
+rva = 0x7372F0
+sha256 = "F118D3FF2D5797240600C050E418EB8B63594A7FBABD353F4457B222F562AC1A"
+size = 17
+signature = "void (void* flags, std::uint16_t flag_id)"
+note = "CFlags::ClearFlag"
+
+[symbol.country_flags_site]
+memory = "code"
+rva = 0x611BD7
+sha256 = "A0660145920C991707D8ADD4F5E5BD27367705C391F1CD0E373AB5D11C98F56C"
+size = 7
+values.flags = { at = 3, size = 4, is = 0x270 }
+note = "Country CFlags offset (+0x270)"
+
+[symbol.province_flags_site]
+memory = "code"
+rva = 0x6139E1
+sha256 = "8E463DD39338DB9A36F6735A1FE2A0BB198C68C8ABFB6CAFF069374B1C20776E"
+size = 7
+values.flags = { at = 3, size = 4, is = 0x1B8 }
+note = "Province CFlags offset (+0x1B8)"
+
+[symbol.flags_vector_site]
+memory = "code"
+rva = 0x73723D
+sha256 = "E66C551275EB2EFD08B03910A6FB7ACA66D8D35D664847BD850ED45ADFA9EF2F"
+size = 8
+values.begin = { at = 3, size = 1, is = 0x10 }
+values.end = { at = 7, size = 1, is = 0x18 }
+note = "CFlags active uint16_t flag ID vector begin (+0x10) and end (+0x18)"
+
+[symbol.country_add_timed_modifier]
+memory = "code"
+rva = 0x328B40
+sha256 = "C628119CB542EC884D2BBF9C2C9DCF3ACE6BA28733E51D0D7C5A2A36326AAA6F"
+size = 17
+signature = "void (void* country, const void* mod_def, std::int32_t duration_days, bool arg4, bool hidden, bool reset_date)"
+note = "CCountry::AddTimedModifier"
+
+[symbol.country_remove_timed_modifier]
+memory = "code"
+rva = 0x328AC0
+sha256 = "1EA2CF4129A9E26EDD40450C5842D9EE361E67DBC07345DA5D50F12EB08182C2"
+size = 16
+signature = "void (void* country, const void* mod_def)"
+note = "CCountry::RemoveTimedModifier"
+
+[symbol.province_add_timed_modifier]
+memory = "code"
+rva = 0x9F9DE0
+sha256 = "7CE22C0F251236C100C954881981E011EF8FEC3E20E855EA776B16057191F292"
+size = 18
+signature = "void (void* province, const void* mod_def, std::int32_t duration_days, bool is_permanent, bool hidden)"
+note = "CProvince::AddTimedModifier"
+
+[symbol.province_remove_timed_modifier]
+memory = "code"
+rva = 0x9F9CC0
+sha256 = "011EC1255B72A7C9440B3C01C84E32F75EEA1D19B5D8E0CF94518B991D1168FE"
+size = 16
+signature = "void (void* province, const void* mod_def)"
+note = "CProvince::RemoveTimedModifier"
+
+[symbol.province_recalc_modifiers]
+memory = "code"
+rva = 0xA255D0
+sha256 = "46F1E3ED0F8794D2B9F2468FF6428B7B97974C96BB117F0794077F8C59726442"
+size = 16
+signature = "void (void* province, std::int32_t arg2, bool flag)"
+note = "CProvince::RecalcModifiers"
+
+[symbol.province_refresh_modifiers]
+memory = "code"
+rva = 0x9F9500
+sha256 = "49917C4C075865C5B9FDB8E9AFF035A3CEDB7F46756781D44FBA19C995D91B8E"
+size = 16
+signature = "void (void* province)"
+note = "CProvince::RefreshModifiers (post-devastation/modifier cache update)"
+
+[symbol.province_base_tax_site]
+memory = "code"
+rva = 0xA0DB17
+sha256 = "C3888BB4986251B2A879DB2D71B0DBB5E7CABB95D209FC5F34DCCAE0C0604694"
+size = 6
+values.tax = { at = 2, size = 4, is = 0x3E4 }
+note = "Province raw base_tax fixed-point x1000 (+0x3E4)"
+
+[symbol.province_base_prod_site]
+memory = "code"
+rva = 0xA0E457
+sha256 = "3209C5232CC560C6AA0E1129EFB11A150BB985C43EF0743CCCB6F7062ADD9945"
+size = 6
+values.prod = { at = 2, size = 4, is = 0x3E8 }
+note = "Province raw base_production fixed-point x1000 (+0x3E8)"
+
+[symbol.province_base_mp_site]
+memory = "code"
+rva = 0xA0DFB7
+sha256 = "19613388469CDB92754A077C7129C3DBB347FA6878F9E3D0F9517B2BD5CCA0AF"
+size = 6
+values.mp = { at = 2, size = 4, is = 0x3E0 }
+note = "Province raw base_manpower fixed-point x1000 (+0x3E0)"
+
+[symbol.province_autonomy_site]
+memory = "code"
+rva = 0xA1A4CD
+sha256 = "277D18FEDAF248A36A76FC6C223BA5E09C33EBF4DBA4BF336E7BE789D079F6B5"
+size = 6
+values.autonomy = { at = 2, size = 4, is = 0x428 }
+note = "Province local_autonomy fixed-point x1000 (+0x428)"
+
+[symbol.province_devastation_site]
+memory = "code"
+rva = 0x61C2D4
+sha256 = "CBF1A8AE5380DA7AD866CBA6DDCB9CA6E84BB2B1DD12EF99A07B68DD6B09B323"
+size = 7
+values.devastation = { at = 3, size = 4, is = 0x42C }
+note = "Province devastation fixed-point x1000 (+0x42C)"
+
+[symbol.province_add_base_tax]
+memory = "code"
+rva = 0xA0E500
+sha256 = "B9B0E554668B1C160A1D1889D4A4218B73974C8B1C584F4A578C541ED3AF64B5"
+size = 18
+signature = "void (void* province, const std::int32_t* next_milli, bool flag)"
+note = "CProvince::SetBaseTax (expects new absolute fixed-point value >= 1000, not a delta)"
+
+[symbol.province_add_base_production]
+memory = "code"
+rva = 0xA110C0
+sha256 = "FEBB86362E5C58E20BC125AE35F1B67DB428CF2BF40870201D73767E685F8E7A"
+size = 16
+signature = "void (void* province, const std::int32_t* next_milli, bool flag)"
+note = "CProvince::SetBaseProduction (expects new absolute fixed-point value >= 1000, not a delta)"
+
+[symbol.province_add_base_manpower]
+memory = "code"
+rva = 0xA0E6C0
+sha256 = "2C20AD01BA8D9D0D6D45A9F81BE3C963A69F066C3469B625C941B30780EA7E55"
+size = 17
+signature = "void (void* province, const std::int32_t* next_milli, bool flag)"
+note = "CProvince::SetBaseManpower (expects new absolute fixed-point value >= 1000, not a delta)"
+
+[symbol.province_add_local_autonomy]
+memory = "code"
+rva = 0xA1A630
+sha256 = "1AFF6C0B9A53B7CCCAE21FECE456CEC13756B427BFFF1BAADD87AA70D1FDBC49"
+size = 20
+signature = "void (void* province, const std::int32_t* delta_milli, bool flag, bool respect_min, bool flag2)"
+note = "CProvince::AddLocalAutonomy"
+
+[symbol.province_set_local_autonomy]
+memory = "code"
+rva = 0xA1A460
+sha256 = "912E38325EA44E3446B14CCD8842A8DA95013323C5E537D433D6B436AA52F3F4"
+size = 16
+signature = "void (void* province, const std::int32_t* val_milli, bool flag)"
+note = "CProvince::SetLocalAutonomy"
+
+[symbol.province_cores_site]
+memory = "code"
+rva = 0x9FD142
+sha256 = "A535A41E6E58BB88DB70052B324D19AE261F7570EC0FBAED5F283544F7F5F03E"
+size = 14
+values.cores_end = { at = 3, size = 4, is = 0x498 }
+values.cores_begin = { at = 10, size = 4, is = 0x490 }
+note = "Province full cores CCountryTag vector begin (+0x490) and end (+0x498)"
+
+[symbol.province_terr_cores_site]
+memory = "code"
+rva = 0x600C45
+sha256 = "5E5E9DEB6BBBC2EB82220F84CDE6FCA4B76B6E342B0D154DE4CA0A615812AB3F"
+size = 14
+values.tcores_end = { at = 3, size = 4, is = 0x4B0 }
+values.tcores_begin = { at = 10, size = 4, is = 0x4A8 }
+note = "Province territorial cores CCountryTag vector begin (+0x4A8) and end (+0x4B0)"
+
+[symbol.province_add_core]
+memory = "code"
+rva = 0xA06100
+sha256 = "60A8CBBCECDD5301BA5EE536C926989A57FC19086326286D62288173C89A026D"
+size = 20
+signature = "void (void* province, std::uint64_t tag, bool flag1, bool flag2)"
+note = "CProvince::AddCore"
+
+[symbol.tag_vec_remove]
+memory = "code"
+rva = 0x190990
+sha256 = "A4C77BB154086A9E408BA08DFEC561BAA0AB8F0F3F8B78B59CECCD7425751745"
+size = 16
+signature = "bool (void* vec, const std::uint64_t* tag)"
+note = "Removes tag from territorial core vector when upgrading to full core"
+
+[symbol.tag_vec_emplace]
+memory = "code"
+rva = 0xDFDE0
+sha256 = "C2012E5C4E0FC93A665C3819B95DDE78B24471A0FD2232F98D7FC3556DA66BD3"
+size = 17
+signature = "void (void* vec, void* pos, const std::uint64_t* tag)"
+note = "Appends tag to territorial core vector"
+
+[symbol.province_on_core_updated]
+memory = "code"
+rva = 0x715920
+sha256 = "C3355C67DB045A3D8BEEF789DF4D160AAB2E9094BEB36AC3CAEB4B1D0226F1DA"
+size = 16
+signature = "void (void* province)"
+note = "CProvince::OnCoreUpdated"
+
+[symbol.session_notify_core]
+memory = "code"
+rva = 0x904B10
+sha256 = "5049E452C71FDC1BB9E50D17D99A625C06B212A74172F7E56DB30182D3197DA8"
+size = 17
+signature = "void (std::uint64_t owner_tag)"
+note = "Notifies session/UI of province core state change"
+
+[symbol.province_can_raze]
+memory = "code"
+rva = 0x9FCF90
+sha256 = "BEF4B68AA6299752F3F344010E97F5E14D646F065C930D2501B6E9AA8FB93EDA"
+size = 17
+signature = "bool (const void* province, std::uint64_t country_tag, void* out_tooltip)"
+note = "CProvince::CanRaze"
+
+[symbol.province_raze]
+memory = "code"
+rva = 0x9FD630
+sha256 = "ED1C98BEC13AEA4BAFAA823FA2A21B07ED9530C4998EAF7E6E609621C60B1CCA"
+size = 16
+signature = "void (void* province)"
+note = "CProvince::Raze"
+
+[symbol.province_calc_raze]
+memory = "code"
+rva = 0xA2A620
+sha256 = "DF215D9AC1AC169C81C801A38FCC707A57116F008FC1EDB3775F7023FDDA0000"
+size = 16
+signature = "void* (void* out_28b, const void* province, std::uint64_t country_tag, const std::int32_t* factor_milli)"
+note = "Calculates vanilla raze development reductions and ADM/DIP/MIL power gains"
+
+[symbol.province_take_loot]
+memory = "code"
+rva = 0x9FCE10
+sha256 = "E83D15388F5F71FF5C0995D50C753902E03E272B3240210E2708DFF37D120657"
+size = 16
+signature = "void (void* province, const std::int32_t* amount_milli, std::uint64_t country_tag)"
+note = "CProvince::TakeLoot (deducts remaining loot from province)"
+
+[symbol.province_raze_fields_site]
+memory = "code"
+rva = 0x9FDBE5
+sha256 = "AC919B235ADC549AFB5A8F7F69A56FBBFC0C87D857B961A92ECE42C8A65E3307"
+size = 14
+values.last_razed = { at = 3, size = 4, is = 0x8D0 }
+values.razed_by = { at = 10, size = 4, is = 0x8D4 }
+note = "Province last_razed date (+0x8D0) and razed_by tag (+0x8D4)"
+
+[symbol.province_loot_site]
+memory = "code"
+rva = 0x9FD7F7
+sha256 = "6ED9A5833A461A818D2B5CA4591F89ABBCDB4B9D7F1E6C9A8735DC1A8C8B6AE2"
+size = 7
+values.loot = { at = 3, size = 4, is = 0x8C8 }
+note = "Province remaining loot fixed-point x1000 (+0x8C8)"
+
+[symbol.root_date_site]
+memory = "code"
+rva = 0x9FDBDF
+sha256 = "2F8A1E3A7799DBEC4CED1701E48646CCCA62AE18F540D3E439A08B1F368272C8"
+size = 6
+values.date = { at = 2, size = 4, is = 0x1DD0 }
+note = "CGameState current campaign date int32 (+0x1DD0)"
+
+[symbol.country_overlord_site]
+memory = "code"
+rva = 0xBE97E4
+sha256 = "E7801A3671335E628B75BA6BAD9FFE99C4FA087FBDE0C4583B12F2C0729BEEDF"
+size = 7
+values.overlord = { at = 3, size = 4, is = 0x18F0 }
+note = "CCountry overlord CCountryTag offset (+0x18F0)"
+
+[symbol.country_get_subject_type]
+memory = "code"
+rva = 0x3D79F0
+sha256 = "C1E95CCE46DF1D4CE7CFE232A97C8994622C86CF55891B2E122A62FD9ED78BE0"
+size = 16
+signature = "const void* (const void* country)"
+note = "CCountry::GetSubjectType (nullptr if independent)"
+
+[symbol.subject_type_non_sovereign_site]
+memory = "code"
+rva = 0xBE9801
+sha256 = "97E4109BA86887570151F93369A01A328053A6C33B70E5903281F25AC225891A"
+size = 16
+values.flag_a = { at = 2, size = 4, is = 0x151 }
+values.flag_b = { at = 11, size = 4, is = 0x152 }
+note = "CSubjectType non-sovereign boolean flags (+0x151 and +0x152)"
+
+[symbol.country_owned_provs_site]
+memory = "code"
+rva = 0x40D5D2
+sha256 = "7B4C42FA4A94E88F67E9E99327526DD8E40C4FD8BA27F345555B68D24672D09D"
+size = 17
+values.data = { at = 3, size = 4, is = 0x1338 }
+values.count = { at = 13, size = 4, is = 0x1344 }
+note = "CCountry owned province IDs int32* data (+0x1338) and count (+0x1344)"
+
+[symbol.parse_special_unit_category]
+memory = "code"
+rva = 0xAE21E0
+sha256 = "C2E3BDE3F96AAFA4C93CB5D324ED60A1958E33818D7DF87FEF2BCC9E2742CD74"
+size = 15
+signature = "std::int32_t (const void* game_string)"
+note = "Parses vanilla special unit category name (0..22, returns 23 if unknown)"
+
+[symbol.country_preferred_units_site]
+memory = "code"
+rva = 0x62AF6C
+sha256 = "09357AB0F9E0F8DFAF04720C8E02EB620A32ACFB340013AF88CFB83A63D5F7FC"
+size = 8
+values.models = { at = 4, size = 4, is = 0xD48 }
+note = "CCountry preferred unit definition array for branches 0..6 (+0xD48)"
+
+[symbol.province_units_site]
+memory = "code"
+rva = 0x696B46
+sha256 = "136E33E990B2E1AD19435CEACA4B9C63D588DA1910BB3472D1E2C4A8E3E75749"
+size = 7
+values.units = { at = 3, size = 4, is = 0x350 }
+note = "CProvince stationed CUnit* linked-list head (+0x350)"
+
+[symbol.unit_owner_site]
+memory = "code"
+rva = 0x696B6A
+sha256 = "EF035D034F30BC2D65D8FA1FB40D3E0BF94CD7AE01DF5713091D195B976DF4E2"
+size = 7
+values.owner = { at = 3, size = 4, is = 0xD0 }
+note = "CUnit owner CCountryTag offset (+0xD0)"
+
+[symbol.unit_combat_site]
+memory = "code"
+rva = 0x696C86
+sha256 = "657FE6BE46FD20D628489B5F3C09B876B9C5DEEE77CAEE237FC5423F0F65FE52"
+size = 7
+values.combat = { at = 3, size = 4, is = 0xC0 }
+note = "CUnit active CCombat* pointer offset (+0xC0)"
+
+[symbol.unit_detach_subunit]
+memory = "code"
+rva = 0xD3F7B0
+sha256 = "C95EF57E7223A697D3CAB5216EF4B18F5B94F67A9AA044F5ABF403222E0C23B6"
+size = 17
+signature = "void (void* unit, void* subunit)"
+note = "Detaches a CSubUnit (regiment or ship) from its parent CUnit"
+
+[symbol.game_disband_unit]
+memory = "code"
+rva = 0x768E20
+sha256 = "679F81A5CD4E93D7F2A96B04B2160B6E4688BFFA36359BF5CB7373F33311DD3A"
+size = 16
+signature = "void (void* game_state, void* unit, const char* file)"
+note = "Disbands and destroys an empty CUnit from CGameState"
+
 # ============================================================================
 # Section: edg_power_rules (5 unique symbols)
 # ============================================================================
@@ -1669,3 +2053,29 @@ sha256 = "6491A5B681293A2A87862A5069AFDB9C4FE1F07B651EF6AAB361226126975F99"
 size = 17
 signature = "bool (const void* bucket, void* unused)"
 note = "CLocalization bucket duplicate-key diagnostic loop (uses _alloca inside loop; crashes at ~400+ duplicate groups)"
+
+# ---- edg_vanilla_fixes (vanilla script/database loader bug fixes) ----
+
+[symbol.peace_treaty_db_read]
+memory = "code"
+rva = 0x9D33D0
+sha256 = "B7A7928E2D470C727D250EE3520D02099F2E6C399CE5CD8E87C17EC158DA88EF"
+size = 20
+signature = "void (void* db, void* reader)"
+note = "CPeaceTreatyDataBase::Read(CReader&) — checks Peek!=EOF once without a loop, ignoring 2nd+ treaties per file"
+
+[symbol.gov_mech_pre_power_read_member]
+memory = "code"
+rva = 0x7B7FE0
+sha256 = "493A8609453323718BA964E676E204EB26A9DF6600546DF0415015AEAE6DFF46"
+size = 19
+signature = "void (void* pre_power, void* reader, std::int32_t token)"
+note = "Pass 1 CGovernmentMechanicsDatabase PowerPreReader::ReadMember — omits range_modifier (0x3E9D) block skip"
+
+[symbol.gov_mech_skip_block]
+memory = "code"
+rva = 0x7BEA50
+sha256 = "9CD18746A6263D15642DA9388255CCBB2283488BBFBA813D6EDD97F9C162E4BD"
+size = 21
+signature = "void (void* reader)"
+note = "Pass 1 recursive braced-block skipper used by government_mechanics PreReader and PowerPreReader"
