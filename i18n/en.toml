@@ -1,0 +1,82 @@
+# EDG Expand Core — English UI Localization Table (Variant A single source of truth)
+#
+# Notes:
+# - Uses stable semantic keys (section.key) so editing text never breaks lookups.
+# - Runtime priority: EU4 .yml key (EDG_UI_<SECTION>_<KEY>) > plugin i18n/<lang>.toml > baked-in build fallback.
+# - Named placeholders like {total}, {count}, {action} may be reordered safely, but keep exact names.
+# - tools/gen_i18n_header.py validates key & placeholder parity with i18n/zh-Hans.toml at build time.
+
+[macro]
+window_title = "EDG Province Macro Editor"
+toggle_pill = "EDG Macro"
+toggle_pill_tooltip = "Open EDG Province Macro Editor (hotkey configurable in Anvil settings)"
+
+btn_refresh = "Refresh"
+btn_reload = "Reload Configs"
+btn_reload_external = "Reload Configs"
+status_reloaded = "Macro configs and UI localization reloaded"
+status_batch_done = "Batch finished: {ok} / {total}"
+stats_summary = "Total: {total}  |  Filtered: {filtered}  |  Ready: {ready}"
+
+empty_no_configs = "No edg_macro_actions/*.txt macro configs found across {mods} enabled mod(s).\nMake sure EDG Expand (or another mod with macro configs) is enabled in your playset."
+empty_potential_unmet = "Current country [{tag}] does not meet country_potential for any of the {pages} loaded macro page(s)."
+
+batch_tier_label = "Batch Tier:"
+map_paint_label = "Map Paint:"
+map_paint_off = "Off"
+map_paint_arm_tooltip = "Arm world-map left-click paint: {action}\nHighlights eligible provinces on the map; LMB applies, RMB/ESC cancels."
+batch_checked_label = "Batch (Checked):"
+batch_filtered_label = "Batch (Filtered):"
+batch_btn_tooltip = "Execute '{action}' on {count} ready provinces in current table order"
+batch_progress = "Batch: {done} / {total} (ok {ok})"
+btn_stop_batch = "Stop Batch"
+
+hud_paint_armed = "[Map Paint Armed]"
+hud_paint_hint = "| LMB: Apply  RMB/ESC: Cancel"
+hud_paint_exit = "Exit"
+map_mode_label = "EDG Macro Paint"
+map_mode_desc = "Highlights provinces eligible for the currently armed EDG Macro Editor action"
+map_legend_ready = "Ready (Left-click to apply)"
+map_legend_blocked = "Requirements not met"
+map_legend_ineligible = "Ineligible"
+map_tip_prefix = "Macro Paint: "
+map_tip_ready = "Left-Click: Apply Now"
+map_tip_blocked = "Status: Blocked"
+map_tip_ineligible = "Status: Ineligible"
+map_tip_dev = "Dev: "
+
+search_hint = "Search province/area/good..."
+all_areas = "All Areas"
+all_goods = "All Goods"
+goods_selected_summary = "Goods ({count} selected)"
+goods_select_all = "All"
+goods_clear = "Clear"
+goods_empty = "No trade goods available"
+only_ready = "Ready Only"
+btn_check_visible = "Check Visible"
+btn_clear_checks = "Clear Checks"
+checked_count = "({count} checked)"
+
+col_province = "Province"
+col_area = "Area"
+col_trade_good = "Goods"
+col_base_tax = "Tax"
+col_base_production = "Prod"
+col_base_manpower = "MP"
+col_development = "Dev"
+col_autonomy = "Auto"
+col_devastation = "Devast"
+col_core = "Core"
+col_religion = "Relig"
+col_culture = "Cult"
+col_owner = "Owner"
+col_actions = "Actions"
+
+core_full = "Full"
+core_terr = "Terr"
+core_none = "No"
+province_row_tooltip = "{name} (ID {id})\nRight-click to select province"
+status_ready = "Status: Ready"
+status_blocked = "Status: Requirements not met"
+status_ineligible = "Status: Ineligible in this province"
+tooltip_loading = "Loading tooltip..."

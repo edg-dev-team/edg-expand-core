@@ -8,12 +8,19 @@
 
 #include "core/game_bridge.hpp"
 #include "core/text_utils.hpp"
+#include "core/ui_i18n.hpp"
+#include "ui_i18n.gen.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <mutex>
 #include <optional>
+#include <sstream>
 #include <string>
+#include <string_view>
 
 namespace edg::core {
 
@@ -79,6 +86,115 @@ inline std::optional<std::string> try_localise_utf8(const char* key, bool strip_
         return strip_eu4_colour_codes(*text);
     }
     return text;
+}
+
+// Returns Anvil UI language code (e.g. "zh-Hans", "en", "fr"), or "zh-Hans" / "en" fallback.
+inline std::string current_ui_language_code(const AnvilPanelService* panels = nullptr,
+                                            bool default_zh_when_unavailable = true) {
+    try {
+        if (panels == nullptr) {
+            panels = anvil::Host{}.service<AnvilPanelService>(ANVIL_PANEL_SERVICE, ANVIL_PANEL_SERVICE_VERSION);
+        }
+        if (panels != nullptr && ANVIL_PANEL_HAS(panels, language) && panels->language != nullptr) {
+            if (const char* code = panels->language(); code != nullptr && *code != '\0') {
+                return std::string(code);
+            }
+        }
+    } catch (...) {
+    }
+    return default_zh_when_unavailable ? "zh-Hans" : "en";
+}
+
+// Returns the directory containing edg_expand_core.dll (where `i18n/*.toml` is staged).
+inline std::filesystem::path plugin_dll_directory() {
+    HMODULE mod = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&plugin_dll_directory), &mod) ||
+        mod == nullptr) {
+        return {};
+    }
+    wchar_t buf[MAX_PATH * 4]{};
+    const DWORD len = GetModuleFileNameW(mod, buf, static_cast<DWORD>(std::size(buf)));
+    if (len == 0 || len >= std::size(buf)) return {};
+    return std::filesystem::path(buf, buf + len).parent_path();
+}
+
+// Shared runtime manager for external `i18n/<lang>.toml` + baked-in `ui_i18n.gen.hpp` fallbacks.
+// Safe for live hot-reload from disk without restarting EU4 or recompiling the DLL.
+class PluginUiI18n {
+public:
+    PluginUiI18n() {
+        for (const auto& e : i18n_gen::kBakedEntries) {
+            store_.set_baked(e.key, e.en, e.zh_hans);
+        }
+    }
+
+    void reload(const AnvilPanelService* panels = nullptr, bool default_zh_when_unavailable = true) {
+        const std::string lang = current_ui_language_code(panels, default_zh_when_unavailable);
+        const std::filesystem::path i18n_dir = plugin_dll_directory() / L"i18n";
+
+        auto read_file_utf8 = [](const std::filesystem::path& p, std::string& out) -> bool {
+            std::error_code ec;
+            if (!std::filesystem::is_regular_file(p, ec)) return false;
+            const auto sz = std::filesystem::file_size(p, ec);
+            if (ec || sz == 0 || sz > 4u * 1024u * 1024u) return false;
+            std::ifstream in(p, std::ios::binary);
+            if (!in) return false;
+            std::ostringstream ss;
+            ss << in.rdbuf();
+            out = ss.str();
+            return !out.empty();
+        };
+
+        std::lock_guard lock(mutex_);
+        loaded_lang_ = lang;
+        prefer_zh_ = (lang.size() >= 2 && lang[0] == 'z' && lang[1] == 'h');
+        store_.clear_external();
+
+        std::string en_text;
+        if (read_file_utf8(i18n_dir / L"en.toml", en_text)) {
+            store_.load_external_en(en_text);
+        }
+
+        if (lang != "en") {
+            std::string lang_text;
+            const std::filesystem::path exact = i18n_dir / path_from_utf8(lang + ".toml");
+            if (read_file_utf8(exact, lang_text)) {
+                store_.load_external_lang(lang_text);
+            } else if (prefer_zh_ && read_file_utf8(i18n_dir / L"zh-Hans.toml", lang_text)) {
+                store_.load_external_lang(lang_text);
+            }
+        }
+        initialized_ = true;
+    }
+
+    void ensure_loaded(const AnvilPanelService* panels = nullptr, bool default_zh_when_unavailable = true) {
+        const std::string lang = current_ui_language_code(panels, default_zh_when_unavailable);
+        {
+            std::lock_guard lock(mutex_);
+            if (initialized_ && loaded_lang_ == lang) return;
+        }
+        reload(panels, default_zh_when_unavailable);
+    }
+
+    std::string lookup(std::string_view key, const AnvilPanelService* panels = nullptr,
+                       bool default_zh_when_unavailable = true) {
+        ensure_loaded(panels, default_zh_when_unavailable);
+        std::lock_guard lock(mutex_);
+        return store_.lookup(key, prefer_zh_);
+    }
+
+private:
+    std::mutex mutex_;
+    UiI18nStore store_;
+    std::string loaded_lang_;
+    bool prefer_zh_ = true;
+    bool initialized_ = false;
+};
+
+inline PluginUiI18n& plugin_ui_i18n() {
+    static PluginUiI18n inst;
+    return inst;
 }
 
 }  // namespace edg::core

@@ -78,10 +78,55 @@ struct UiTooltipData {
     bool ready = false;
 };
 
+struct UiTextTable {
+    std::string window_title;
+    std::string toggle_pill;
+    std::string toggle_pill_tooltip;
+    std::string btn_refresh;
+    std::string btn_reload;
+    std::string btn_reload_external;
+    std::string stats_summary;
+    std::string empty_no_configs;
+    std::string empty_potential_unmet;
+    std::string batch_tier_label;
+    std::string map_paint_label;
+    std::string map_paint_off;
+    std::string map_paint_arm_tooltip;
+    std::string batch_checked_label;
+    std::string batch_filtered_label;
+    std::string batch_btn_tooltip;
+    std::string batch_progress;
+    std::string btn_stop_batch;
+    std::string hud_paint_armed;
+    std::string hud_paint_hint;
+    std::string hud_paint_exit;
+    std::string search_hint;
+    std::string all_areas;
+    std::string all_goods;
+    std::string goods_selected_summary;
+    std::string goods_select_all;
+    std::string goods_clear;
+    std::string goods_empty;
+    std::string only_ready;
+    std::string btn_check_visible;
+    std::string btn_clear_checks;
+    std::string checked_count;
+    std::string col_actions;
+    std::string core_full;
+    std::string core_terr;
+    std::string core_none;
+    std::string province_row_tooltip;
+    std::string status_ready;
+    std::string status_blocked;
+    std::string status_ineligible;
+    std::string tooltip_loading;
+};
+
 struct RenderSnapshot {
     bool in_session = false;
     bool suspended = false;
     bool chinese_ui = true;
+    UiTextTable ui_text;
     std::string player_tag;
     std::string selected_page_id;
     std::string selected_tier_id;

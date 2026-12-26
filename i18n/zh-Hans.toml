@@ -1,0 +1,82 @@
+# EDG Expand Core — 插件自绘 UI 简体中文外置本地化表（Variant A 单一真源）
+#
+# 说明：
+# - 采用稳定语义短键（section.key），修改译文不会破坏匹配，支持局内点击「重载配置」热重载。
+# - 查找优先级：游戏 .yml 键（EDG_UI_<SECTION>_<KEY>） > 插件包 i18n/<lang>.toml > 构建期自动烘焙的内置兜底。
+# - 占位符如 {total}、{count}、{action} 为安全命名占位符，可自由调换语序，不可改名。
+# - 构建期 tools/gen_i18n_header.py 会自动校验本文件与 i18n/en.toml 的键集合与占位符完全一致。
+
+[macro]
+window_title = "EDG 省份宏编辑器"
+toggle_pill = "EDG 宏编辑器"
+toggle_pill_tooltip = "打开 EDG 省份宏编辑器（快捷键可于 Anvil 设置中修改）"
+
+btn_refresh = "刷新数据"
+btn_reload = "重载配置"
+btn_reload_external = "重载外部配置"
+status_reloaded = "已重载外部宏配置与界面本地化"
+status_batch_done = "批量完成: 成功 {ok} / {total}"
+stats_summary = "省份总计: {total}  |  当前筛选: {filtered}  |  可执行: {ready}"
+
+empty_no_configs = "未在已启用的 {mods} 个 Mod 中找到 edg_macro_actions/*.txt 配置文件。\n请确认已在 Paradox 启动器播放集中启用 EDG Expand（或其他包含宏配置的 Mod）。"
+empty_potential_unmet = "当前国家 [{tag}] 暂不满足已加载的 {pages} 个省份宏页面的国家准入条件（country_potential）。"
+
+batch_tier_label = "批量档位:"
+map_paint_label = "地图直刷:"
+map_paint_off = "关闭"
+map_paint_arm_tooltip = "武装地图左键刷省：{action}\n开启后地图将自动高亮可执行省份，左键地图直接施放，右键或 ESC 退出。"
+batch_checked_label = "一键批量(已勾):"
+batch_filtered_label = "一键批量(筛选):"
+batch_btn_tooltip = "按当前列表顺序对 {count} 个可执行省份执行「{action}」"
+batch_progress = "批量执行中: {done} / {total} (成功 {ok})"
+btn_stop_batch = "停止批量"
+
+hud_paint_armed = "[地图左键刷省已开启]"
+hud_paint_hint = "| 左键地图施放  右键/ESC退出"
+hud_paint_exit = "退出刷省"
+map_mode_label = "EDG 宏刷省高亮"
+map_mode_desc = "联动 EDG 省份宏编辑器，高亮当前武装动作的可执行省份"
+map_legend_ready = "可执行（左键直接施放）"
+map_legend_blocked = "条件未满足"
+map_legend_ineligible = "无关/不可用"
+map_tip_prefix = "宏刷省模式："
+map_tip_ready = "左键点击：立即执行"
+map_tip_blocked = "状态：条件未满足"
+map_tip_ineligible = "状态：不可用"
+map_tip_dev = "发展度："
+
+search_hint = "搜索省名/州/产物..."
+all_areas = "全部州"
+all_goods = "全部产物"
+goods_selected_summary = "产物 (已选 {count})"
+goods_select_all = "全选"
+goods_clear = "清空"
+goods_empty = "当前无可选产物"
+only_ready = "仅可执行"
+btn_check_visible = "全选当前"
+btn_clear_checks = "清空勾选"
+checked_count = "(已勾 {count})"
+
+col_province = "省份"
+col_area = "州"
+col_trade_good = "产物"
+col_base_tax = "税"
+col_base_production = "产"
+col_base_manpower = "人"
+col_development = "发展"
+col_autonomy = "自治"
+col_devastation = "荒废"
+col_core = "核心"
+col_religion = "宗教"
+col_culture = "文化"
+col_owner = "拥有者"
+col_actions = "操作"
+
+core_full = "全核"
+core_terr = "自治"
+core_none = "非核"
+province_row_tooltip = "{name} (ID {id})\n右键选中该省"
+status_ready = "状态：可执行"
+status_blocked = "状态：条件未满足"
+status_ineligible = "状态：该省当前不可用"
+tooltip_loading = "正在读取详细提示..."

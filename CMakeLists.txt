@@ -41,11 +41,29 @@ if(MSVC)
     target_compile_options(edg_macro_imgui PRIVATE /W3)
 endif()
 
+# Build-time UI i18n generator: validates i18n/en.toml <-> i18n/zh-Hans.toml key &
+# placeholder parity and generates strongly-typed keys + baked-in C++ fallbacks.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(EDG_UI_I18N_GEN_HEADER "${CMAKE_CURRENT_BINARY_DIR}/anvil-gen/${PROJECT_NAME}/ui_i18n.gen.hpp")
+add_custom_command(
+    OUTPUT "${EDG_UI_I18N_GEN_HEADER}"
+    COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_i18n_header.py"
+            --i18n-dir "${CMAKE_CURRENT_SOURCE_DIR}/i18n"
+            --out "${EDG_UI_I18N_GEN_HEADER}"
+    DEPENDS
+        "${CMAKE_CURRENT_SOURCE_DIR}/tools/gen_i18n_header.py"
+        "${CMAKE_CURRENT_SOURCE_DIR}/i18n/en.toml"
+        "${CMAKE_CURRENT_SOURCE_DIR}/i18n/zh-Hans.toml"
+    COMMENT "Generating and validating ui_i18n.gen.hpp from i18n/*.toml"
+    VERBATIM
+)
+
 # Reads plugin.toml, runs `anvil gen` on symbols.toml and settings.toml, builds
 # edg_expand_core.dll and lays out build/plugin/edg-expand-core/.
 # Adds edg_expand_core-check and (with -DEU4_DIR=...) edg_expand_core-deploy.
 anvil_add_plugin(${PROJECT_NAME}
     SOURCES
+        "${EDG_UI_I18N_GEN_HEADER}"
         src/plugin_entry.cpp
         src/core/game_layout.cpp
         src/core/effect_engine.cpp
@@ -70,5 +88,17 @@ anvil_add_plugin(${PROJECT_NAME}
         src/modules/edg_macro_actions/edg_macro_actions.cpp
 )
 
-target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_include_directories(${PROJECT_NAME} PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/src"
+    "${CMAKE_CURRENT_BINARY_DIR}/anvil-gen/${PROJECT_NAME}"
+)
 target_link_libraries(${PROJECT_NAME} PRIVATE edg_macro_imgui)
+
+# Stage external i18n/*.toml alongside the built DLL so players/translators can edit or hot-reload them.
+add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/plugin/edg-expand-core/i18n"
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_CURRENT_SOURCE_DIR}/i18n"
+            "${CMAKE_CURRENT_BINARY_DIR}/plugin/edg-expand-core/i18n"
+    COMMENT "Copying plugin i18n/*.toml into build/plugin/edg-expand-core/i18n"
+)

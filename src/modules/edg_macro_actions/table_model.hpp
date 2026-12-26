@@ -31,12 +31,20 @@ struct HeaderStatSnapshot {
     bool available = false;
 };
 
+struct TradeGoodOption {
+    std::string key;
+    std::string name;
+    std::int32_t frame = -1;
+    std::size_t count = 0;
+};
+
 struct ProvinceRowSnapshot {
     std::int32_t province_id = 0;
     std::string name;         // UTF-8
     std::string area_name;    // UTF-8
     std::string area_key;
-    std::string trade_good;   // UTF-8 localized
+    std::string trade_good_key;          // raw script key (e.g. "iron", "gold")
+    std::string trade_good;              // UTF-8 localized
     std::int32_t trade_good_frame = -1;  // 0-based frame index into GFX_resource_icon_small
     std::string religion;     // UTF-8 localized
     std::string culture;      // UTF-8 localized
@@ -59,13 +67,15 @@ struct PageSnapshot {
     std::string title;
     std::vector<HeaderStatSnapshot> stats;
     std::vector<ProvinceRowSnapshot> rows;
-    std::vector<std::string> area_options;  // sorted unique area_name values
+    std::vector<std::string> area_options;             // sorted unique area_name values
+    std::vector<TradeGoodOption> trade_good_options;   // unique trade goods present in rows
     std::uint64_t generation = 0;
 };
 
 struct TableFilterState {
     std::string search_text;
     std::string selected_area;  // empty = all areas
+    std::unordered_set<std::string> selected_trade_goods;  // empty = all trade goods
     bool only_any_ready = false;
     std::int32_t only_action_ready_index = -1;  // >= 0: require that specific action Ready
     std::vector<bool> quick_filter_on;
@@ -86,6 +96,10 @@ inline bool contains_case_insensitive(std::string_view haystack, std::string_vie
 
 inline bool row_passes_filter(const ProvinceRowSnapshot& row, const TableFilterState& flt) {
     if (!flt.selected_area.empty() && row.area_name != flt.selected_area) return false;
+    if (!flt.selected_trade_goods.empty()) {
+        const std::string& match_key = !row.trade_good_key.empty() ? row.trade_good_key : row.trade_good;
+        if (flt.selected_trade_goods.find(match_key) == flt.selected_trade_goods.end()) return false;
+    }
     if (!flt.search_text.empty()) {
         const bool match_name = contains_case_insensitive(row.name, flt.search_text);
         const bool match_area = contains_case_insensitive(row.area_name, flt.search_text);

@@ -1,6 +1,7 @@
 #include "modules/edg_macro_actions/imgui_backend.hpp"
 #include "modules/edg_macro_actions/shared_state.hpp"
 #include "core/eu4dll_codec.hpp"
+#include "core/ui_i18n.hpp"
 
 #include <imgui.h>
 #include <misc/cpp/imgui_stdlib.h>
@@ -144,6 +145,7 @@ void render_action_tooltip(const RenderSnapshot& snap, const UiPageMeta& page, c
 
     const bool matched = tip.ready && tip.page_id == page.id && tip.action_id == act.id &&
                          tip.tier_id == snap.selected_tier_id && tip.province_id == province_id;
+    const auto& t = snap.ui_text;
     const bool zh = snap.chinese_ui;
 
     if (matched && !tip.title.empty()) {
@@ -153,11 +155,11 @@ void render_action_tooltip(const RenderSnapshot& snap, const UiPageMeta& page, c
     }
 
     if (avail == edg_macro::ActionAvailability::Ready) {
-        ImGui::TextColored(ImVec4(0.32f, 0.84f, 0.48f, 1.0f), "%s", zh ? "状态：可执行" : "Status: Ready");
+        ImGui::TextColored(ImVec4(0.32f, 0.84f, 0.48f, 1.0f), "%s", t.status_ready.c_str());
     } else if (avail == edg_macro::ActionAvailability::Blocked) {
-        ImGui::TextColored(ImVec4(0.94f, 0.40f, 0.36f, 1.0f), "%s", zh ? "状态：条件未满足" : "Status: Requirements not met");
+        ImGui::TextColored(ImVec4(0.94f, 0.40f, 0.36f, 1.0f), "%s", t.status_blocked.c_str());
     } else {
-        ImGui::TextColored(ImVec4(0.65f, 0.62f, 0.56f, 1.0f), "%s", zh ? "状态：该省当前不可用" : "Status: Ineligible in this province");
+        ImGui::TextColored(ImVec4(0.65f, 0.62f, 0.56f, 1.0f), "%s", t.status_ineligible.c_str());
     }
 
     if (matched) {
@@ -170,7 +172,7 @@ void render_action_tooltip(const RenderSnapshot& snap, const UiPageMeta& page, c
             draw_colored_text_wrapped(tip.effect_text, zh);
         }
     } else {
-        ImGui::TextDisabled("%s", zh ? "正在读取详细提示..." : "Loading tooltip...");
+        ImGui::TextDisabled("%s", t.tooltip_loading.c_str());
     }
 
     ImGui::PopTextWrapPos();
@@ -190,14 +192,12 @@ void draw_floating_toggle_pill(const RenderSnapshot& snap) {
                                    ImGuiWindowFlags_NoFocusOnAppearing;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 4.0f));
     if (ImGui::Begin("##edg_macro_toggle_pill", nullptr, flags)) {
-        const char* label = snap.chinese_ui ? "EDG 宏编辑器" : "EDG Macro";
-        if (ImGui::Button(label)) {
+        if (ImGui::Button(snap.ui_text.toggle_pill.c_str())) {
             s.window_open.store(true, std::memory_order_release);
             s.push_intent(UiIntent{UiIntentKind::ForceRefresh, {}, {}, {}, 0, {}});
         }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s", snap.chinese_ui ? "打开 EDG 省份宏编辑器（快捷键可于 Anvil 设置中修改）"
-                                                    : "Open EDG Province Macro Editor (hotkey configurable in Anvil settings)");
+            ImGui::SetTooltip("%s", snap.ui_text.toggle_pill_tooltip.c_str());
         }
     }
     ImGui::End();
@@ -214,8 +214,8 @@ void draw_map_paint_hud(const RenderSnapshot& snap) {
                                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoFocusOnAppearing;
     ImGui::PushStyleColor(ImGuiCol_Border, rgb_to_vec4(snap.map_paint_color, 1.0f));
     if (ImGui::Begin("##edg_macro_paint_hud", nullptr, flags)) {
-        const bool zh = snap.chinese_ui;
-        ImGui::TextColored(rgb_to_vec4(snap.map_paint_color), "%s", zh ? "[地图左键刷省已开启]" : "[Map Paint Armed]");
+        const auto& t = snap.ui_text;
+        ImGui::TextColored(rgb_to_vec4(snap.map_paint_color), "%s", t.hud_paint_armed.c_str());
         ImGui::SameLine();
         if (!snap.map_paint_tier_label.empty()) {
             ImGui::Text("%s - %s (%s)", snap.map_paint_page_title.c_str(), snap.map_paint_action_label.c_str(),
@@ -224,9 +224,9 @@ void draw_map_paint_hud(const RenderSnapshot& snap) {
             ImGui::Text("%s - %s", snap.map_paint_page_title.c_str(), snap.map_paint_action_label.c_str());
         }
         ImGui::SameLine();
-        ImGui::TextDisabled("%s", zh ? "| 左键地图施放  右键/ESC退出" : "| LMB: Apply  RMB/ESC: Cancel");
+        ImGui::TextDisabled("%s", t.hud_paint_hint.c_str());
         ImGui::SameLine();
-        if (ImGui::SmallButton(zh ? "退出刷省" : "Exit")) {
+        if (ImGui::SmallButton(t.hud_paint_exit.c_str())) {
             s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
         }
     }
@@ -236,7 +236,6 @@ void draw_map_paint_hud(const RenderSnapshot& snap) {
 
 void draw_header_stats(const RenderSnapshot& snap, const edg_macro::PageSnapshot& pdata,
                        std::size_t filtered_count, std::size_t ready_count) {
-    const bool zh = snap.chinese_ui;
     const float line_h = ImGui::GetTextLineHeight();
     if (!pdata.stats.empty()) {
         for (std::size_t i = 0; i < pdata.stats.size(); ++i) {
@@ -269,16 +268,19 @@ void draw_header_stats(const RenderSnapshot& snap, const edg_macro::PageSnapshot
             }
         }
     }
-    ImGui::TextDisabled(zh ? "省份总计: %zu  |  当前筛选: %zu  |  可执行: %zu"
-                           : "Total: %zu  |  Filtered: %zu  |  Ready: %zu",
-                        pdata.rows.size(), filtered_count, ready_count);
+    const std::string tot_s = std::to_string(pdata.rows.size());
+    const std::string flt_s = std::to_string(filtered_count);
+    const std::string rdy_s = std::to_string(ready_count);
+    const std::string summary = edg::core::format_i18n_template(
+        snap.ui_text.stats_summary, {{"total", tot_s}, {"filtered", flt_s}, {"ready", rdy_s}});
+    ImGui::TextDisabled("%s", summary.c_str());
 }
 
 void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
                           const edg_macro::PageSnapshot& pdata,
                           const std::vector<std::size_t>& visible_indices) {
     SharedState& s = shared();
-    const bool zh = snap.chinese_ui;
+    const auto& txt = snap.ui_text;
 
     ImGui::BeginChild("##allocator_box", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
 
@@ -286,7 +288,7 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
     bool row1_has_item = false;
     if (!page.tiers.empty()) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s", zh ? "批量档位:" : "Batch Tier:");
+        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s", txt.batch_tier_label.c_str());
         row1_has_item = true;
         for (const auto& t : page.tiers) {
             ImGui::SameLine();
@@ -330,11 +332,11 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
     }
     if (any_paintable) {
         ImGui::AlignTextToFramePadding();
-        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s", zh ? "地图直刷:" : "Map Paint:");
+        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s", txt.map_paint_label.c_str());
         ImGui::SameLine();
         const bool is_off = !snap.map_paint_armed;
         if (is_off) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.45f, 0.36f, 0.22f, 1.0f));
-        if (ImGui::Button(zh ? "关闭##paint_off" : "Off##paint_off")) {
+        if (ImGui::Button((txt.map_paint_off + "##paint_off").c_str())) {
             s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
         }
         if (is_off) ImGui::PopStyleColor();
@@ -390,9 +392,9 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
                 }
             }
             if (ImGui::IsItemHovered()) {
-                ImGui::SetTooltip(zh ? "武装地图左键刷省：%s\n开启后地图将自动高亮可执行省份，左键地图直接施放，右键或 ESC 退出。"
-                                     : "Arm world-map left-click paint: %s\nHighlights eligible provinces on the map; LMB applies, RMB/ESC cancels.",
-                                  a.label.c_str());
+                const std::string tip =
+                    edg::core::format_i18n_template(txt.map_paint_arm_tooltip, {{"action", a.label}});
+                ImGui::SetTooltip("%s", tip.c_str());
             }
         }
     }
@@ -409,8 +411,7 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
         ImGui::AlignTextToFramePadding();
         const bool using_checked = !g_ui.checked_provinces.empty();
         ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s",
-                           zh ? (using_checked ? "一键批量(已勾):" : "一键批量(筛选):")
-                              : (using_checked ? "Batch (Checked):" : "Batch (Filtered):"));
+                           using_checked ? txt.batch_checked_label.c_str() : txt.batch_filtered_label.c_str());
 
         std::string prev_group;
         for (std::size_t ai = 0; ai < page.row_actions.size(); ++ai) {
@@ -437,22 +438,22 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
             }
             prev_group = a.group;
 
-            char btn_text[96]{};
-            std::snprintf(btn_text, sizeof(btn_text), "%s (%zu)##batch_%s", a.short_label.c_str(), targets.size(), a.id.c_str());
+            const std::string cnt_s = std::to_string(targets.size());
+            const std::string btn_text = a.short_label + " (" + cnt_s + ")##batch_" + a.id;
 
             ImGui::BeginDisabled(targets.empty() || snap.batch_pending > 0);
             ImGui::PushStyleColor(ImGuiCol_Button, rgb_to_vec4(a.color, targets.empty() ? 0.25f : 0.72f));
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, scale_color(rgb_to_vec4(a.color, 0.92f), 1.1f));
-            if (ImGui::Button(btn_text)) {
+            if (ImGui::Button(btn_text.c_str())) {
                 s.push_intent(UiIntent{UiIntentKind::ExecuteBatchAction, page.id, a.id, snap.selected_tier_id, 0,
                                        std::move(targets)});
             }
             ImGui::PopStyleColor(2);
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
-                ImGui::SetTooltip(zh ? "按当前列表顺序对 %zu 个可执行省份执行「%s」"
-                                     : "Execute '%s' on %zu ready provinces in current table order",
-                                  targets.size(), a.label.c_str());
+                const std::string tip = edg::core::format_i18n_template(
+                    txt.batch_btn_tooltip, {{"count", cnt_s}, {"action", a.label}});
+                ImGui::SetTooltip("%s", tip.c_str());
             }
         }
     }
@@ -461,13 +462,15 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
         const float frac = snap.batch_total > 0
                                ? static_cast<float>(snap.batch_processed) / static_cast<float>(snap.batch_total)
                                : 0.0f;
-        char prog[96]{};
-        std::snprintf(prog, sizeof(prog), zh ? "批量执行中: %zu / %zu (成功 %zu)" : "Batch: %zu / %zu (ok %zu)",
-                      snap.batch_processed, snap.batch_total, snap.batch_succeeded);
-        ImGui::ProgressBar(frac, ImVec2(260.0f, 0.0f), prog);
+        const std::string done_s = std::to_string(snap.batch_processed);
+        const std::string tot_s = std::to_string(snap.batch_total);
+        const std::string ok_s = std::to_string(snap.batch_succeeded);
+        const std::string prog = edg::core::format_i18n_template(
+            txt.batch_progress, {{"done", done_s}, {"total", tot_s}, {"ok", ok_s}});
+        ImGui::ProgressBar(frac, ImVec2(260.0f, 0.0f), prog.c_str());
         ImGui::SameLine();
         ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.22f, 0.20f, 1.0f));
-        if (ImGui::Button(zh ? "停止批量" : "Stop Batch")) {
+        if (ImGui::Button(txt.btn_stop_batch.c_str())) {
             s.push_intent(UiIntent{UiIntentKind::CancelBatch, {}, {}, {}, 0, {}});
         }
         ImGui::PopStyleColor();
@@ -479,18 +482,18 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
 void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
                      const edg_macro::PageSnapshot& pdata,
                      const std::vector<std::size_t>& visible_indices) {
-    const bool zh = snap.chinese_ui;
+    const auto& txt = snap.ui_text;
+    const float flt_ico_h = ImGui::GetTextLineHeight();
 
-    ImGui::SetNextItemWidth(175.0f);
-    ImGui::InputTextWithHint("##search_prov", zh ? "搜索省名/州/产物..." : "Search province/area/good...",
-                             &g_ui.filter.search_text);
+    ImGui::SetNextItemWidth(165.0f);
+    ImGui::InputTextWithHint("##search_prov", txt.search_hint.c_str(), &g_ui.filter.search_text);
 
     ImGui::SameLine();
-    ImGui::SetNextItemWidth(145.0f);
+    ImGui::SetNextItemWidth(130.0f);
     const char* area_preview =
-        g_ui.filter.selected_area.empty() ? (zh ? "全部州" : "All Areas") : g_ui.filter.selected_area.c_str();
+        g_ui.filter.selected_area.empty() ? txt.all_areas.c_str() : g_ui.filter.selected_area.c_str();
     if (ImGui::BeginCombo("##area_combo", area_preview)) {
-        if (ImGui::Selectable(zh ? "全部州" : "All Areas", g_ui.filter.selected_area.empty())) {
+        if (ImGui::Selectable(txt.all_areas.c_str(), g_ui.filter.selected_area.empty())) {
             g_ui.filter.selected_area.clear();
         }
         for (const auto& area : pdata.area_options) {
@@ -502,7 +505,106 @@ void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
         ImGui::EndCombo();
     }
 
-    const float flt_ico_h = ImGui::GetTextLineHeight();
+    // Multi-select Trade Goods List Filter (with GFX_resource_icon_small icons & province counts)
+    {
+        const std::size_t sel_cnt = g_ui.filter.selected_trade_goods.size();
+        std::string btn_label;
+        std::string hover_list;
+        int single_frame = -1;
+        if (sel_cnt == 0) {
+            btn_label = txt.all_goods;
+        } else {
+            for (const auto& opt : pdata.trade_good_options) {
+                if (g_ui.filter.selected_trade_goods.find(opt.key) == g_ui.filter.selected_trade_goods.end()) continue;
+                if (!hover_list.empty()) hover_list += ", ";
+                hover_list += opt.name;
+                if (sel_cnt == 1) {
+                    btn_label = opt.name;
+                    single_frame = opt.frame;
+                }
+            }
+            if (btn_label.empty()) {
+                const std::string cnt_s = std::to_string(sel_cnt);
+                btn_label = edg::core::format_i18n_template(txt.goods_selected_summary, {{"count", cnt_s}});
+            }
+        }
+
+        ImGui::SameLine(0.0f, 6.0f);
+        {
+            const float cur_y = ImGui::GetCursorPosY();
+            ImGui::SetCursorPosY(cur_y + ImGui::GetStyle().FramePadding.y * 0.65f);
+            bool drew_ico = false;
+            if (single_frame >= 0) {
+                drew_ico = draw_ui_icon_inline("GFX_resource_icon_small", flt_ico_h * 1.10f, single_frame);
+            } else {
+                drew_ico = draw_ui_icon_inline("GFX_sort_goods", flt_ico_h * 1.05f);
+            }
+            if (drew_ico) ImGui::SameLine(0.0f, 3.0f);
+            ImGui::SetCursorPosY(cur_y);
+        }
+
+        if (sel_cnt > 0) {
+            ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.46f, 0.36f, 0.16f, 1.0f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.58f, 0.45f, 0.20f, 1.0f));
+        }
+        if (ImGui::Button((btn_label + " v##goods_filter_btn").c_str())) {
+            ImGui::OpenPopup("##edg_goods_filter_popup");
+        }
+        if (sel_cnt > 0) ImGui::PopStyleColor(2);
+        if (sel_cnt > 0 && !hover_list.empty() && ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", hover_list.c_str());
+        }
+
+        if (ImGui::BeginPopup("##edg_goods_filter_popup")) {
+            if (ImGui::SmallButton(txt.goods_select_all.c_str())) {
+                for (const auto& opt : pdata.trade_good_options) {
+                    g_ui.filter.selected_trade_goods.insert(opt.key);
+                }
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton(txt.goods_clear.c_str())) {
+                g_ui.filter.selected_trade_goods.clear();
+            }
+            ImGui::Separator();
+
+            if (pdata.trade_good_options.empty()) {
+                ImGui::TextDisabled("%s", txt.goods_empty.c_str());
+            } else {
+                const float list_h =
+                    std::min(260.0f, static_cast<float>(pdata.trade_good_options.size()) * (flt_ico_h + 10.0f) + 8.0f);
+                if (ImGui::BeginChild("##edg_goods_list", ImVec2(220.0f, list_h), ImGuiChildFlags_None)) {
+                    for (const auto& opt : pdata.trade_good_options) {
+                        ImGui::PushID(opt.key.c_str());
+                        bool checked = g_ui.filter.selected_trade_goods.find(opt.key) !=
+                                       g_ui.filter.selected_trade_goods.end();
+                        bool toggled = ImGui::Checkbox("##gchk", &checked);
+                        ImGui::SameLine(0.0f, 5.0f);
+                        if (opt.frame >= 0) {
+                            const float cy = ImGui::GetCursorPosY();
+                            ImGui::SetCursorPosY(cy + ImGui::GetStyle().FramePadding.y * 0.5f);
+                            if (draw_ui_icon_inline("GFX_resource_icon_small", flt_ico_h * 1.15f, opt.frame)) {
+                                ImGui::SameLine(0.0f, 5.0f);
+                            }
+                            ImGui::SetCursorPosY(cy);
+                        }
+                        const std::string item_lbl = opt.name + " (" + std::to_string(opt.count) + ")##gsel";
+                        if (ImGui::Selectable(item_lbl.c_str(), checked, ImGuiSelectableFlags_NoAutoClosePopups)) {
+                            checked = !checked;
+                            toggled = true;
+                        }
+                        if (toggled) {
+                            if (checked) g_ui.filter.selected_trade_goods.insert(opt.key);
+                            else g_ui.filter.selected_trade_goods.erase(opt.key);
+                        }
+                        ImGui::PopID();
+                    }
+                }
+                ImGui::EndChild();
+            }
+            ImGui::EndPopup();
+        }
+    }
+
     auto draw_filter_icon_checkbox = [&](std::string_view icon_name, const std::string& label, const char* id_suffix,
                                          bool& value) {
         ImGui::SameLine(0.0f, 8.0f);
@@ -517,8 +619,7 @@ void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
         ImGui::Checkbox((label + id_suffix).c_str(), &value);
     };
 
-    draw_filter_icon_checkbox("GFX_text_yes", zh ? "仅可执行" : "Ready Only", "##only_ready",
-                              g_ui.filter.only_any_ready);
+    draw_filter_icon_checkbox("GFX_text_yes", txt.only_ready, "##only_ready", g_ui.filter.only_any_ready);
 
     if (g_ui.filter.quick_filter_on.size() != page.quick_filters.size()) {
         g_ui.filter.quick_filter_on.assign(page.quick_filters.size(), false);
@@ -534,17 +635,18 @@ void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
     }
 
     ImGui::SameLine(0.0f, 12.0f);
-    if (ImGui::SmallButton(zh ? "全选当前" : "Check Visible")) {
+    if (ImGui::SmallButton(txt.btn_check_visible.c_str())) {
         for (std::size_t ri : visible_indices) g_ui.checked_provinces.insert(pdata.rows[ri].province_id);
     }
     ImGui::SameLine();
-    if (ImGui::SmallButton(zh ? "清空勾选" : "Clear Checks")) {
+    if (ImGui::SmallButton(txt.btn_clear_checks.c_str())) {
         g_ui.checked_provinces.clear();
     }
     if (!g_ui.checked_provinces.empty()) {
         ImGui::SameLine();
-        ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.36f, 1.0f), zh ? "(已勾 %zu)" : "(%zu checked)",
-                           g_ui.checked_provinces.size());
+        const std::string cnt_s = std::to_string(g_ui.checked_provinces.size());
+        const std::string chk_lbl = edg::core::format_i18n_template(txt.checked_count, {{"count", cnt_s}});
+        ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.36f, 1.0f), "%s", chk_lbl.c_str());
     }
 }
 
@@ -552,7 +654,7 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                          const edg_macro::PageSnapshot& pdata,
                          const std::vector<std::size_t>& visible_indices) {
     SharedState& s = shared();
-    const bool zh = snap.chinese_ui;
+    const auto& txt = snap.ui_text;
 
     const int total_cols = 1 + static_cast<int>(page.columns.size()) + 1;
     const ImGuiTableFlags tflags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable |
@@ -595,7 +697,7 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                                 static_cast<ImGuiID>(ci + 1));
     }
 
-    ImGui::TableSetupColumn(zh ? "操作" : "Actions",
+    ImGui::TableSetupColumn(txt.col_actions.c_str(),
                             ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthStretch);
 
     // Custom header row: renders native EU4 GFX_sort_* icons inside ImGui sortable headers
@@ -645,7 +747,7 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
     }
 
     if (ImGui::TableSetColumnIndex(total_cols - 1)) {
-        ImGui::TableHeader(zh ? "操作" : "Actions");
+        ImGui::TableHeader(txt.col_actions.c_str());
     }
 
     // Sync ImGui header click sort into local sort state
@@ -700,8 +802,10 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                             s.push_intent(UiIntent{UiIntentKind::FocusProvince, {}, {}, {}, row.province_id, {}});
                         }
                         if (ImGui::IsItemHovered()) {
-                            ImGui::SetTooltip(zh ? "%s (ID %d)\n右键选中该省" : "%s (ID %d)\nRight-click to select province",
-                                              row.name.c_str(), row.province_id);
+                            const std::string pid_s = std::to_string(row.province_id);
+                            const std::string tip = edg::core::format_i18n_template(
+                                txt.province_row_tooltip, {{"name", row.name}, {"id", pid_s}});
+                            ImGui::SetTooltip("%s", tip.c_str());
                         }
                         break;
                     case edg_macro::MacroColumnKind::Area:
@@ -743,11 +847,11 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                         break;
                     case edg_macro::MacroColumnKind::Core:
                         if (row.is_state_core) {
-                            ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.45f, 1.0f), "%s", zh ? "全核" : "Full");
+                            ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.45f, 1.0f), "%s", txt.core_full.c_str());
                         } else if (row.is_core) {
-                            ImGui::TextColored(ImVec4(0.65f, 0.85f, 0.45f, 1.0f), "%s", zh ? "自治" : "Terr");
+                            ImGui::TextColored(ImVec4(0.65f, 0.85f, 0.45f, 1.0f), "%s", txt.core_terr.c_str());
                         } else {
-                            ImGui::TextColored(ImVec4(0.88f, 0.45f, 0.40f, 1.0f), "%s", zh ? "非核" : "No");
+                            ImGui::TextColored(ImVec4(0.88f, 0.45f, 0.40f, 1.0f), "%s", txt.core_none.c_str());
                         }
                         break;
                     case edg_macro::MacroColumnKind::Religion:
@@ -865,24 +969,24 @@ void draw_macro_ui() {
         g_ui.default_pos_applied = true;
     }
 
-    const bool zh = snap->chinese_ui;
-    const char* win_title = zh ? "EDG 省份宏编辑器###edg_macro_main_win" : "EDG Province Macro Editor###edg_macro_main_win";
+    const auto& txt = snap->ui_text;
+    const std::string win_title = txt.window_title + "###edg_macro_main_win";
 
-    if (ImGui::Begin(win_title, &open, ImGuiWindowFlags_NoCollapse)) {
+    if (ImGui::Begin(win_title.c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
         // Top action strip: page tabs + reload/refresh
         if (snap->active_pages.empty()) {
             if (snap->total_loaded_pages == 0) {
-                ImGui::TextWrapped(
-                    zh ? "未在已启用的 %zu 个 Mod 中找到 edg_macro_actions/*.txt 配置文件。\n请确认已在 Paradox 启动器播放集中启用 EDG Expand（或其他包含宏配置的 Mod）。"
-                       : "No edg_macro_actions/*.txt macro configs found across %zu enabled mod(s).\nMake sure EDG Expand (or another mod with macro configs) is enabled in your playset.",
-                    snap->enabled_mod_count);
+                const std::string mods_s = std::to_string(snap->enabled_mod_count);
+                const std::string msg =
+                    edg::core::format_i18n_template(txt.empty_no_configs, {{"mods", mods_s}});
+                ImGui::TextWrapped("%s", msg.c_str());
             } else {
-                ImGui::TextWrapped(
-                    zh ? "当前国家 [%s] 暂不满足已加载的 %zu 个省份宏页面的国家准入条件（country_potential）。"
-                       : "Current country [%s] does not meet country_potential for any of the %zu loaded macro page(s).",
-                    snap->player_tag.c_str(), snap->total_loaded_pages);
+                const std::string pages_s = std::to_string(snap->total_loaded_pages);
+                const std::string msg = edg::core::format_i18n_template(
+                    txt.empty_potential_unmet, {{"tag", snap->player_tag}, {"pages", pages_s}});
+                ImGui::TextWrapped("%s", msg.c_str());
             }
-            if (ImGui::Button(zh ? "重载外部配置" : "Reload Configs")) {
+            if (ImGui::Button(txt.btn_reload_external.c_str())) {
                 s.push_intent(UiIntent{UiIntentKind::ReloadConfigs, {}, {}, {}, 0, {}});
             }
         } else {
@@ -909,17 +1013,18 @@ void draw_macro_ui() {
                 g_ui.sort.descending = cur_page->default_sort_desc;
                 g_ui.sort.var_col_index = 0;
                 g_ui.filter.selected_area.clear();
+                g_ui.filter.selected_trade_goods.clear();
                 g_ui.filter.search_text.clear();
                 g_ui.filter.quick_filter_on.clear();
                 g_ui.checked_provinces.clear();
             }
 
             // Small utility buttons right-aligned on next line
-            if (ImGui::SmallButton(zh ? "刷新数据" : "Refresh")) {
+            if (ImGui::SmallButton(txt.btn_refresh.c_str())) {
                 s.push_intent(UiIntent{UiIntentKind::ForceRefresh, {}, {}, {}, 0, {}});
             }
             ImGui::SameLine();
-            if (ImGui::SmallButton(zh ? "重载配置" : "Reload Configs")) {
+            if (ImGui::SmallButton(txt.btn_reload.c_str())) {
                 s.push_intent(UiIntent{UiIntentKind::ReloadConfigs, {}, {}, {}, 0, {}});
             }
             if (!snap->status_banner.empty()) {

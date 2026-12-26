@@ -1,4 +1,5 @@
 #include "core/eu4dll_codec.hpp"
+#include "core/ui_i18n.hpp"
 #include "dsl_parser.hpp"
 #include "table_model.hpp"
 
@@ -249,6 +250,8 @@ void test_table_model_and_batch_dispatcher() {
         r.province_id = 266;
         r.name = "Praha";
         r.area_name = "Bohemia";
+        r.trade_good_key = "cloth";
+        r.trade_good = "Cloth";
         r.base_tax = 10; r.base_production = 10; r.base_manpower = 8; r.development = 28;
         r.is_core = true; r.is_state_core = true;
         r.quick_filter_matches = {1};
@@ -260,6 +263,8 @@ void test_table_model_and_batch_dispatcher() {
         r.province_id = 265;
         r.name = "Brno";
         r.area_name = "Moravia";
+        r.trade_good_key = "iron";
+        r.trade_good = "Iron";
         r.base_tax = 4; r.base_production = 5; r.base_manpower = 4; r.development = 13;
         r.is_core = true; r.is_state_core = false;
         r.quick_filter_matches = {1};
@@ -271,6 +276,8 @@ void test_table_model_and_batch_dispatcher() {
         r.province_id = 134;
         r.name = "Wien";
         r.area_name = "Austria";
+        r.trade_good_key = "gold";
+        r.trade_good = "Gold";
         r.base_tax = 12; r.base_production = 12; r.base_manpower = 10; r.development = 34;
         r.is_core = false; r.is_state_core = false;
         r.quick_filter_matches = {0};
@@ -296,6 +303,20 @@ void test_table_model_and_batch_dispatcher() {
     idx = build_filtered_sorted_indices(rows, flt, sort);
     assert(idx.size() == 1 && rows[idx[0]].province_id == 266);
 
+    // Multi-select trade goods filter (empty = all, single, multi union iron+gold)
+    flt = TableFilterState{};
+    flt.selected_trade_goods = {"iron"};
+    idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 1 && rows[idx[0]].province_id == 265);
+
+    flt.selected_trade_goods = {"iron", "gold"};
+    idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 2 && rows[idx[0]].province_id == 134 && rows[idx[1]].province_id == 265);
+
+    flt.selected_trade_goods.clear();
+    idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 3);
+
     // Paced batch dispatcher
     BatchDispatcher disp;
     std::vector<QueuedProvinceCommand> batch;
@@ -316,10 +337,44 @@ void test_table_model_and_batch_dispatcher() {
     assert(disp.empty() && disp.total() == 0);
 }
 
+void test_ui_i18n() {
+    using namespace edg::core;
+
+    // 1. TOML parser with BOM, comments, sections, and escapes
+    const std::string toml_zh =
+        "\xEF\xBB\xBF# Comment\n"
+        "[macro]\n"
+        "window_title = \"EDG 省份宏编辑器\"\n"
+        "row_tip = \"{name} (ID {id})\\n右键选中\"\n";
+    UiI18nStore store;
+    store.set_baked("macro.window_title", "EDG Province Macro Editor", "EDG 默认标题");
+    store.set_baked("macro.row_tip", "{name} (ID {id})\nRight-click", "{name}");
+    store.set_baked("macro.only_baked", "Only Baked EN", "仅内置中文");
+
+    assert(store.lookup("macro.window_title", true) == "EDG 默认标题");
+    assert(store.lookup("macro.window_title", false) == "EDG Province Macro Editor");
+
+    // External TOML overrides baked entries
+    store.load_external_lang(toml_zh);
+    assert(store.lookup("macro.window_title", true) == "EDG 省份宏编辑器");
+    assert(store.lookup("macro.row_tip", true) == "{name} (ID {id})\n右键选中");
+    assert(store.lookup("macro.only_baked", true) == "仅内置中文");
+
+    // 2. Automatic EU4 .yml key derivation
+    assert(yml_key_for_i18n_id("macro.window_title") == "EDG_UI_MACRO_WINDOW_TITLE");
+    assert(yml_key_for_i18n_id("map.dev_clicks.label") == "EDG_UI_MAP_DEV_CLICKS_LABEL");
+
+    // 3. Safe named-placeholder formatting (reordering, missing, repeated)
+    const std::string f1 = format_i18n_template(
+        "Batch: {ok}/{total} ({ok} ok, {unknown})", {{"total", "10"}, {"ok", "7"}});
+    assert(f1 == "Batch: 7/10 (7 ok, {unknown})");
+}
+
 }  // namespace
 
 int main() {
     test_eu4dll_codec();
+    test_ui_i18n();
     test_dsl_parser();
     test_table_model_and_batch_dispatcher();
     std::cout << "All edg_macro_actions unit tests passed.\n";

@@ -335,35 +335,97 @@ std::string decode_game_utf8(std::string_view raw) {
     return decode_game_text_to_utf8(raw, game_text_is_utf8());
 }
 
-std::string loc_utf8(std::string_view key, std::string_view zh_fallback, std::string_view en_fallback) {
-    if (!key.empty()) {
-        const std::string k(key);
-        if (const auto it = g_loc_utf8_cache.find(k); it != g_loc_utf8_cache.end()) {
-            if (!it->second.empty()) return it->second;
-        } else {
-            std::string resolved;
-            if (g_world != nullptr && ANVIL_GAME_WORLD_HAS(g_world, localised) &&
-                detail::shared().in_session.load(std::memory_order_acquire)) {
-                std::array<char, 512> buf{};
-                std::uint32_t len = 0;
-                if (g_world->localised(k.c_str(), buf.data(), static_cast<std::uint32_t>(buf.size()), &len) == ANVIL_OK &&
-                    len > 0) {
-                    const std::size_t n = std::min<std::size_t>(len, buf.size() - 1);
-                    resolved = decode_game_utf8(std::string_view(buf.data(), n));
-                }
-            }
-            if (resolved.empty()) {
-                if (auto native = try_localise_key(k.c_str())) {
-                    resolved = decode_game_utf8(*native);
-                }
-            }
-            g_loc_utf8_cache.emplace(k, resolved);
-            if (!resolved.empty()) return resolved;
+std::string loc_utf8_key_only(std::string_view key) {
+    if (key.empty()) return {};
+    const std::string k(key);
+    if (const auto it = g_loc_utf8_cache.find(k); it != g_loc_utf8_cache.end()) {
+        return it->second;
+    }
+    std::string resolved;
+    if (g_world != nullptr && ANVIL_GAME_WORLD_HAS(g_world, localised) &&
+        detail::shared().in_session.load(std::memory_order_acquire)) {
+        std::array<char, 512> buf{};
+        std::uint32_t len = 0;
+        if (g_world->localised(k.c_str(), buf.data(), static_cast<std::uint32_t>(buf.size()), &len) == ANVIL_OK &&
+            len > 0) {
+            const std::size_t n = std::min<std::size_t>(len, buf.size() - 1);
+            resolved = decode_game_utf8(std::string_view(buf.data(), n));
         }
+    }
+    if (resolved.empty()) {
+        if (auto native = try_localise_key(k.c_str())) {
+            resolved = decode_game_utf8(*native);
+        }
+    }
+    g_loc_utf8_cache.emplace(k, resolved);
+    return resolved;
+}
+
+std::string loc_utf8(std::string_view key, std::string_view zh_fallback, std::string_view en_fallback) {
+    if (const std::string resolved = loc_utf8_key_only(key); !resolved.empty()) {
+        return resolved;
     }
     if (is_zh_ui() && !zh_fallback.empty()) return std::string(zh_fallback);
     if (!en_fallback.empty()) return std::string(en_fallback);
     return std::string(key);
+}
+
+// 3-tier UI localization lookup:
+//   1. EU4 `.yml` override (`EDG_UI_<SECTION>_<KEY>`)
+//   2. External plugin `i18n/<lang>.toml` (hot-reloadable without recompiling)
+//   3. Baked-in build-time fallback from `ui_i18n.gen.hpp`
+std::string ui_tr(std::string_view i18n_id) {
+    const std::string yml_key = yml_key_for_i18n_id(i18n_id);
+    if (const std::string from_yml = loc_utf8_key_only(yml_key); !from_yml.empty()) {
+        return from_yml;
+    }
+    return plugin_ui_i18n().lookup(i18n_id, g_panels, true);
+}
+
+detail::UiTextTable build_ui_text_table() {
+    detail::UiTextTable t;
+    t.window_title = ui_tr(i18n_key::macro_window_title);
+    t.toggle_pill = ui_tr(i18n_key::macro_toggle_pill);
+    t.toggle_pill_tooltip = ui_tr(i18n_key::macro_toggle_pill_tooltip);
+    t.btn_refresh = ui_tr(i18n_key::macro_btn_refresh);
+    t.btn_reload = ui_tr(i18n_key::macro_btn_reload);
+    t.btn_reload_external = ui_tr(i18n_key::macro_btn_reload_external);
+    t.stats_summary = ui_tr(i18n_key::macro_stats_summary);
+    t.empty_no_configs = ui_tr(i18n_key::macro_empty_no_configs);
+    t.empty_potential_unmet = ui_tr(i18n_key::macro_empty_potential_unmet);
+    t.batch_tier_label = ui_tr(i18n_key::macro_batch_tier_label);
+    t.map_paint_label = ui_tr(i18n_key::macro_map_paint_label);
+    t.map_paint_off = ui_tr(i18n_key::macro_map_paint_off);
+    t.map_paint_arm_tooltip = ui_tr(i18n_key::macro_map_paint_arm_tooltip);
+    t.batch_checked_label = ui_tr(i18n_key::macro_batch_checked_label);
+    t.batch_filtered_label = ui_tr(i18n_key::macro_batch_filtered_label);
+    t.batch_btn_tooltip = ui_tr(i18n_key::macro_batch_btn_tooltip);
+    t.batch_progress = ui_tr(i18n_key::macro_batch_progress);
+    t.btn_stop_batch = ui_tr(i18n_key::macro_btn_stop_batch);
+    t.hud_paint_armed = ui_tr(i18n_key::macro_hud_paint_armed);
+    t.hud_paint_hint = ui_tr(i18n_key::macro_hud_paint_hint);
+    t.hud_paint_exit = ui_tr(i18n_key::macro_hud_paint_exit);
+    t.search_hint = ui_tr(i18n_key::macro_search_hint);
+    t.all_areas = ui_tr(i18n_key::macro_all_areas);
+    t.all_goods = ui_tr(i18n_key::macro_all_goods);
+    t.goods_selected_summary = ui_tr(i18n_key::macro_goods_selected_summary);
+    t.goods_select_all = ui_tr(i18n_key::macro_goods_select_all);
+    t.goods_clear = ui_tr(i18n_key::macro_goods_clear);
+    t.goods_empty = ui_tr(i18n_key::macro_goods_empty);
+    t.only_ready = ui_tr(i18n_key::macro_only_ready);
+    t.btn_check_visible = ui_tr(i18n_key::macro_btn_check_visible);
+    t.btn_clear_checks = ui_tr(i18n_key::macro_btn_clear_checks);
+    t.checked_count = ui_tr(i18n_key::macro_checked_count);
+    t.col_actions = ui_tr(i18n_key::macro_col_actions);
+    t.core_full = ui_tr(i18n_key::macro_core_full);
+    t.core_terr = ui_tr(i18n_key::macro_core_terr);
+    t.core_none = ui_tr(i18n_key::macro_core_none);
+    t.province_row_tooltip = ui_tr(i18n_key::macro_province_row_tooltip);
+    t.status_ready = ui_tr(i18n_key::macro_status_ready);
+    t.status_blocked = ui_tr(i18n_key::macro_status_blocked);
+    t.status_ineligible = ui_tr(i18n_key::macro_status_ineligible);
+    t.tooltip_loading = ui_tr(i18n_key::macro_tooltip_loading);
+    return t;
 }
 
 std::string world_province_name_utf8(std::int32_t pid) {
@@ -442,21 +504,20 @@ std::string default_column_header(const MacroColumnSpec& col) {
     if (!col.label_key.empty() || !col.label.empty()) {
         return loc_utf8(col.label_key, col.label, col.label);
     }
-    const bool zh = is_zh_ui();
     switch (col.kind) {
-        case MacroColumnKind::Province: return zh ? "省份" : "Province";
-        case MacroColumnKind::Area: return zh ? "州" : "Area";
-        case MacroColumnKind::TradeGood: return zh ? "产物" : "Goods";
-        case MacroColumnKind::BaseTax: return zh ? "税" : "Tax";
-        case MacroColumnKind::BaseProduction: return zh ? "产" : "Prod";
-        case MacroColumnKind::BaseManpower: return zh ? "人" : "MP";
-        case MacroColumnKind::Development: return zh ? "发展" : "Dev";
-        case MacroColumnKind::Autonomy: return zh ? "自治" : "Auto";
-        case MacroColumnKind::Devastation: return zh ? "荒废" : "Devast";
-        case MacroColumnKind::Core: return zh ? "核心" : "Core";
-        case MacroColumnKind::Religion: return zh ? "宗教" : "Relig";
-        case MacroColumnKind::Culture: return zh ? "文化" : "Cult";
-        case MacroColumnKind::Owner: return zh ? "拥有者" : "Owner";
+        case MacroColumnKind::Province: return ui_tr(i18n_key::macro_col_province);
+        case MacroColumnKind::Area: return ui_tr(i18n_key::macro_col_area);
+        case MacroColumnKind::TradeGood: return ui_tr(i18n_key::macro_col_trade_good);
+        case MacroColumnKind::BaseTax: return ui_tr(i18n_key::macro_col_base_tax);
+        case MacroColumnKind::BaseProduction: return ui_tr(i18n_key::macro_col_base_production);
+        case MacroColumnKind::BaseManpower: return ui_tr(i18n_key::macro_col_base_manpower);
+        case MacroColumnKind::Development: return ui_tr(i18n_key::macro_col_development);
+        case MacroColumnKind::Autonomy: return ui_tr(i18n_key::macro_col_autonomy);
+        case MacroColumnKind::Devastation: return ui_tr(i18n_key::macro_col_devastation);
+        case MacroColumnKind::Core: return ui_tr(i18n_key::macro_col_core);
+        case MacroColumnKind::Religion: return ui_tr(i18n_key::macro_col_religion);
+        case MacroColumnKind::Culture: return ui_tr(i18n_key::macro_col_culture);
+        case MacroColumnKind::Owner: return ui_tr(i18n_key::macro_col_owner);
         case MacroColumnKind::ProvinceVar: return col.key;
     }
     return "Col";
@@ -845,12 +906,11 @@ std::size_t describe_brush_map(void*, const AnvilMapMode*, std::int32_t province
         text == nullptr || capacity == 0) {
         return 0;
     }
-    const bool zh = is_zh_ui();
     const auto av = (static_cast<std::size_t>(province) < g_paint.prov_avail_cache.size())
                         ? g_paint.prov_avail_cache[static_cast<std::size_t>(province)]
                         : ActionAvailability::Ineligible;
 
-    std::string out = zh ? "宏刷省模式：" : "Macro Paint: ";
+    std::string out = ui_tr(i18n_key::macro_map_tip_prefix);
     const CompiledPage* page = find_page(g_paint.page_id);
     const MacroRowAction* act = page ? find_row_action(*page, g_paint.action_id) : nullptr;
     if (act != nullptr) {
@@ -858,9 +918,9 @@ std::size_t describe_brush_map(void*, const AnvilMapMode*, std::int32_t province
                         act->label.empty() ? act->id : act->label);
     }
     out += "\n";
-    if (av == ActionAvailability::Ready) out += zh ? "左键点击：立即执行" : "Left-Click: Apply Now";
-    else if (av == ActionAvailability::Blocked) out += zh ? "状态：条件未满足" : "Status: Blocked";
-    else out += zh ? "状态：不可用" : "Status: Ineligible";
+    if (av == ActionAvailability::Ready) out += ui_tr(i18n_key::macro_map_tip_ready);
+    else if (av == ActionAvailability::Blocked) out += ui_tr(i18n_key::macro_map_tip_blocked);
+    else out += ui_tr(i18n_key::macro_map_tip_ineligible);
 
     if (g_world != nullptr) {
         AnvilGameProvince p{};
@@ -869,7 +929,7 @@ std::size_t describe_brush_map(void*, const AnvilMapMode*, std::int32_t province
             const int t = p.base_tax / 1000;
             const int pr = p.base_production / 1000;
             const int m = p.base_manpower / 1000;
-            out += "\n" + std::string(zh ? "发展度：" : "Dev: ") + std::to_string(t) + "/" + std::to_string(pr) + "/" +
+            out += "\n" + ui_tr(i18n_key::macro_map_tip_dev) + std::to_string(t) + "/" + std::to_string(pr) + "/" +
                    std::to_string(m) + " (" + std::to_string(t + pr + m) + ")";
         }
     }
@@ -893,10 +953,9 @@ void arm_map_paint(const std::string& page_id, const std::string& action_id, con
     detail::shared().map_paint_armed.store(true, std::memory_order_release);
 
     if (g_map != nullptr && g_brush_mode != nullptr && ANVIL_MAP_HAS(g_map, show)) {
-        const bool zh = is_zh_ui();
-        const std::string l_ready = zh ? "可执行（左键直接施放）" : "Ready (Left-click to apply)";
-        const std::string l_blocked = zh ? "条件未满足" : "Requirements not met";
-        const std::string l_inelig = zh ? "无关/不可用" : "Ineligible";
+        const std::string l_ready = ui_tr(i18n_key::macro_map_legend_ready);
+        const std::string l_blocked = ui_tr(i18n_key::macro_map_legend_blocked);
+        const std::string l_inelig = ui_tr(i18n_key::macro_map_legend_ineligible);
         if (ANVIL_MAP_HAS(g_map, set_legend)) {
             const AnvilMapLegendEntry entries[] = {
                 {g_paint.color & 0x00FFFFFFu, 0, l_ready.c_str()},
@@ -947,6 +1006,7 @@ void publish_render_snapshot(bool full_rows) {
     snap->in_session = s.in_session.load(std::memory_order_acquire);
     snap->suspended = s.module_suspended.load(std::memory_order_acquire);
     snap->chinese_ui = is_zh_ui();
+    snap->ui_text = build_ui_text_table();
     snap->batch_pending = g_batch.pending();
     snap->batch_processed = g_batch.processed();
     snap->batch_total = g_batch.total();
@@ -1152,6 +1212,7 @@ void publish_render_snapshot(bool full_rows) {
     }
 
     std::set<std::string> area_set;
+    std::unordered_map<std::string, TradeGoodOption> tg_counts;
     pdata.rows.reserve(prov_ids.size());
 
     for (std::int32_t pid : prov_ids) {
@@ -1184,10 +1245,18 @@ void publish_render_snapshot(bool full_rows) {
         if (!row.area_name.empty()) area_set.insert(row.area_name);
 
         const std::string tg_key = world_province_key_str(pid, ANVIL_GAME_KEY_TRADE_GOODS);
+        row.trade_good_key = ascii_lower(tg_key);
         row.trade_good = tg_key.empty() ? std::string() : loc_utf8(tg_key, tg_key, tg_key);
-        if (!tg_key.empty()) {
-            const auto tg_it = g_tradegood_frames.find(ascii_lower(tg_key));
+        if (!row.trade_good_key.empty()) {
+            const auto tg_it = g_tradegood_frames.find(row.trade_good_key);
             if (tg_it != g_tradegood_frames.end()) row.trade_good_frame = tg_it->second;
+            auto& opt = tg_counts[row.trade_good_key];
+            if (opt.key.empty()) {
+                opt.key = row.trade_good_key;
+                opt.name = row.trade_good.empty() ? row.trade_good_key : row.trade_good;
+                opt.frame = row.trade_good_frame;
+            }
+            ++opt.count;
         }
         const std::string rel_key = world_province_key_str(pid, ANVIL_GAME_KEY_RELIGION);
         row.religion = rel_key.empty() ? std::string() : loc_utf8(rel_key, rel_key, rel_key);
@@ -1235,6 +1304,15 @@ void publish_render_snapshot(bool full_rows) {
     }
 
     pdata.area_options.assign(area_set.begin(), area_set.end());
+    pdata.trade_good_options.reserve(tg_counts.size());
+    for (auto& [k, opt] : tg_counts) {
+        pdata.trade_good_options.push_back(std::move(opt));
+    }
+    std::sort(pdata.trade_good_options.begin(), pdata.trade_good_options.end(),
+              [](const TradeGoodOption& a, const TradeGoodOption& b) {
+                  if (a.count != b.count) return a.count > b.count;
+                  return a.name < b.name;
+              });
     s.store_snapshot(std::move(snap));
     g_last_refresh = std::chrono::steady_clock::now();
 }
@@ -1350,8 +1428,9 @@ void handle_intent(const UiIntent& intent) {
             break;
         }
         case UiIntentKind::ReloadConfigs: {
+            plugin_ui_i18n().reload(g_panels, true);
             reload_macro_configs();
-            g_last_status_banner = is_zh_ui() ? "已重载外部宏配置" : "Macro configs reloaded";
+            g_last_status_banner = ui_tr(i18n_key::macro_status_reloaded);
             g_dirty_frames = 1;
             if (g_paint.active) repaint_brush_map();
             break;
@@ -1394,11 +1473,10 @@ void on_frame(const void*) {
             });
             g_dirty_frames = std::max(g_dirty_frames, 2);
             if (g_batch.empty()) {
-                g_last_status_banner = is_zh_ui()
-                                           ? ("批量完成: 成功 " + std::to_string(g_batch.succeeded()) + " / " +
-                                              std::to_string(g_batch.total()))
-                                           : ("Batch finished: " + std::to_string(g_batch.succeeded()) + " / " +
-                                              std::to_string(g_batch.total()));
+                const std::string ok_s = std::to_string(g_batch.succeeded());
+                const std::string tot_s = std::to_string(g_batch.total());
+                g_last_status_banner = format_i18n_template(ui_tr(i18n_key::macro_status_batch_done),
+                                                            {{"ok", ok_s}, {"total", tot_s}});
             }
         }
     }
@@ -1439,16 +1517,19 @@ void on_plugins_loaded(anvil::Host& host) {
     s.game_service = g_game;
     s.overlay_input = g_input;
 
+    // Load external i18n/<lang>.toml now that anvil-overlay.panel is available
+    plugin_ui_i18n().reload(g_panels, true);
+
     // Register 1 dynamic map mode for map-paint highlighting
     if (g_map != nullptr && ANVIL_MAP_HAS(g_map, register_mode)) {
-        const bool zh = is_zh_ui();
+        const std::string map_lbl = ui_tr(i18n_key::macro_map_mode_label);
+        const std::string map_desc = ui_tr(i18n_key::macro_map_mode_desc);
         AnvilMapModeInfo info{};
         info.size = sizeof(info);
         info.tab = ANVIL_MAP_TAB_4;
         info.id = "edg-expand-core.macro_brush";
-        info.label = zh ? "EDG 宏刷省高亮" : "EDG Macro Paint";
-        info.description = zh ? "联动 EDG 省份宏编辑器，高亮当前武装动作的可执行省份"
-                              : "Highlights provinces eligible for the currently armed EDG Macro Editor action";
+        info.label = map_lbl.c_str();
+        info.description = map_desc.c_str();
         info.sprite = "GFX_mapmode_development";
         info.describe = &describe_brush_map;
         if (g_map->register_mode(&info, &g_brush_mode) != ANVIL_OK) {
