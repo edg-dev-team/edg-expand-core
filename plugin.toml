@@ -121,3 +121,12 @@ name = "EDG Dynamic Flags"
 description = "Read-only native trigger-driven dynamic country flags: scans common/edg_dynamic_flags/*.txt, appends extra flag atlas pages for TGA/DDS assets, supports revolutionary tricolor override, and syncs 2D shields and 3D map/unit flags."
 group = "Interface"
 affects_gameplay = false
+
+[[modules]]
+id = "edg_macro_actions"
+name = "EDG Province Macro Editor"
+description = "Data-driven Dear ImGui province macro editor and batch allocator: scans edg_macro_actions/*.txt across enabled mods, drives native CCustomGui buttons via MP-safe CClickCustomButtonCommand, supports multi-column sorting/filtering, simultaneous +/- actions with batch tiers, and dynamic anvil-map world-map left-click painting."
+group = "Gameplay"
+affects_gameplay = true
+allow_ironman = "opt-in"
+allow_multiplayer = "opt-in"

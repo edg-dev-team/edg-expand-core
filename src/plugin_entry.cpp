@@ -16,6 +16,7 @@
 #include "modules/edg_building_actions/module.hpp"
 #include "modules/edg_dynamic_flags/module.hpp"
 #include "modules/edg_engine_fixes/module.hpp"
+#include "modules/edg_macro_actions/module.hpp"
 #include "modules/edg_vanilla_fixes/module.hpp"
 #include "modules/edg_map_modes/module.hpp"
 #include "modules/edg_mod_patcher/module.hpp"
@@ -98,9 +99,10 @@ public:
             });
         }
 
-        // 4. Read-only UI / map modes & dynamic flags
+        // 4. Read-only UI / map modes & dynamic flags, plus interactive macro editor
         mark("edg_map_modes", edg::map_modes::init(ctx));
         mark("edg_dynamic_flags", edg::dynamic_flags::init(ctx));
+        mark("edg_macro_actions", edg::macro_actions::init(ctx));
 
         host.info("edg-expand-core v1.0.0 loaded on Anvil {} (active modules: [{}], custom effects: {}, custom triggers: {}, custom on_actions: {})",
                   host.anvil_version(),

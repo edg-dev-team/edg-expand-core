@@ -107,6 +107,18 @@ void init_game_layout(anvil::Host& host) {
 
     g_layout.country_dip_excess = static_cast<std::size_t>(host.value(sym::dip_rel_excess_site, "excess"));
     g_layout.country_dip_unused = static_cast<std::size_t>(host.value(sym::dip_rel_excess_site, "unused"));
+
+    g_layout.custom_gui_db_slot =
+        g_layout.image_base + static_cast<std::uintptr_t>(host.value(sym::custom_gui_db_ref, "db"));
+    g_layout.root_idler = static_cast<std::size_t>(host.value(sym::session_get_slot_site, "idler_off"));
+    g_layout.idler_get_session_slot =
+        static_cast<std::size_t>(host.value(sym::session_get_slot_site, "get_session_slot"));
+    g_layout.root_player_tag = static_cast<std::size_t>(host.value(sym::player_country, "player"));
+    g_layout.root_player_kind = static_cast<std::size_t>(host.value(sym::player_country, "player_kind"));
+    g_layout.observer_kind = static_cast<std::uint8_t>(host.value(sym::player_country, "observer_kind"));
+    g_layout.session_server = static_cast<std::size_t>(host.value(sym::command_post, "server"));
+    g_layout.session_dummy = static_cast<std::size_t>(host.value(sym::command_post, "dummy"));
+    g_layout.session_allowed = static_cast<std::size_t>(host.value(sym::command_post, "allowed"));
 }
 
 }  // namespace edg::core

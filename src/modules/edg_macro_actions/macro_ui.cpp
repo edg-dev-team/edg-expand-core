@@ -1,0 +1,754 @@
+#include "modules/edg_macro_actions/imgui_backend.hpp"
+#include "modules/edg_macro_actions/shared_state.hpp"
+#include "core/eu4dll_codec.hpp"
+
+#include <imgui.h>
+#include <misc/cpp/imgui_stdlib.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstring>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace edg::macro_actions::detail {
+namespace {
+
+struct LocalUiState {
+    std::string active_page_id;
+    edg_macro::TableFilterState filter;
+    edg_macro::TableSortState sort;
+    std::unordered_set<std::int32_t> checked_provinces;
+    bool sort_initialized = false;
+
+    // Debounced hover tooltip request tracking
+    std::string last_tip_page;
+    std::string last_tip_action;
+    std::string last_tip_tier;
+    std::int32_t last_tip_prov = 0;
+
+    // Pending batch confirmation when targeting large unfiltered set? Keep one-click smooth
+    // with clear count badge on the button itself.
+    bool default_pos_applied = false;
+};
+
+LocalUiState g_ui;
+
+ImVec4 rgb_to_vec4(std::uint32_t rgb, float alpha = 1.0f) noexcept {
+    const float r = static_cast<float>((rgb >> 16) & 0xFFu) / 255.0f;
+    const float g = static_cast<float>((rgb >> 8) & 0xFFu) / 255.0f;
+    const float b = static_cast<float>(rgb & 0xFFu) / 255.0f;
+    return ImVec4(r, g, b, alpha);
+}
+
+ImVec4 scale_color(ImVec4 c, float factor) noexcept {
+    return ImVec4(std::clamp(c.x * factor, 0.0f, 1.0f),
+                  std::clamp(c.y * factor, 0.0f, 1.0f),
+                  std::clamp(c.z * factor, 0.0f, 1.0f),
+                  c.w);
+}
+
+void draw_colored_text_wrapped(const std::string& text) {
+    if (text.empty()) return;
+    const auto spans = edg::core::parse_eu4_colored_text(text);
+    // Split spans line-by-line so ImGui::SameLine(0, 0) renders inline color switches cleanly.
+    bool line_started = false;
+    for (const auto& sp : spans) {
+        std::size_t pos = 0;
+        while (pos < sp.text.size()) {
+            const std::size_t nl = sp.text.find('\n', pos);
+            const std::size_t end = (nl == std::string::npos) ? sp.text.size() : nl;
+            const std::string_view part(sp.text.data() + pos, end - pos);
+            if (!part.empty()) {
+                if (line_started) ImGui::SameLine(0.0f, 0.0f);
+                const ImVec4 col = sp.is_default ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : rgb_to_vec4(sp.rgb);
+                ImGui::TextColored(col, "%.*s", static_cast<int>(part.size()), part.data());
+                line_started = true;
+            }
+            if (nl != std::string::npos) {
+                if (!line_started) ImGui::Spacing();
+                line_started = false;
+                pos = nl + 1;
+            } else {
+                break;
+            }
+        }
+    }
+}
+
+void render_action_tooltip(const RenderSnapshot& snap, const UiPageMeta& page, const UiActionMeta& act,
+                           std::int32_t province_id, edg_macro::ActionAvailability avail) {
+    SharedState& s = shared();
+    if (g_ui.last_tip_page != page.id || g_ui.last_tip_action != act.id ||
+        g_ui.last_tip_tier != snap.selected_tier_id || g_ui.last_tip_prov != province_id) {
+        g_ui.last_tip_page = page.id;
+        g_ui.last_tip_action = act.id;
+        g_ui.last_tip_tier = snap.selected_tier_id;
+        g_ui.last_tip_prov = province_id;
+        s.push_intent(UiIntent{UiIntentKind::RequestTooltip, page.id, act.id, snap.selected_tier_id, province_id, {}});
+    }
+
+    const UiTooltipData tip = s.load_tooltip();
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ImGui::GetFontSize() * 28.0f);
+
+    const bool matched = tip.ready && tip.page_id == page.id && tip.action_id == act.id &&
+                         tip.tier_id == snap.selected_tier_id && tip.province_id == province_id;
+
+    if (matched && !tip.title.empty()) {
+        draw_colored_text_wrapped(tip.title);
+    } else {
+        ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.35f, 1.0f), "%s", act.label.c_str());
+    }
+
+    const bool zh = snap.chinese_ui;
+    if (avail == edg_macro::ActionAvailability::Ready) {
+        ImGui::TextColored(ImVec4(0.32f, 0.84f, 0.48f, 1.0f), "%s", zh ? "状态：可执行" : "Status: Ready");
+    } else if (avail == edg_macro::ActionAvailability::Blocked) {
+        ImGui::TextColored(ImVec4(0.94f, 0.40f, 0.36f, 1.0f), "%s", zh ? "状态：条件未满足" : "Status: Requirements not met");
+    } else {
+        ImGui::TextColored(ImVec4(0.65f, 0.62f, 0.56f, 1.0f), "%s", zh ? "状态：该省当前不可用" : "Status: Ineligible in this province");
+    }
+
+    if (matched) {
+        if (!tip.trigger_text.empty()) {
+            ImGui::Separator();
+            draw_colored_text_wrapped(tip.trigger_text);
+        }
+        if (!tip.effect_text.empty()) {
+            ImGui::Separator();
+            draw_colored_text_wrapped(tip.effect_text);
+        }
+    } else {
+        ImGui::TextDisabled("%s", zh ? "正在读取详细提示..." : "Loading tooltip...");
+    }
+
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+}
+
+void draw_floating_toggle_pill(const RenderSnapshot& snap) {
+    SharedState& s = shared();
+    if (s.window_open.load(std::memory_order_acquire)) return;
+    if (!s.show_floating_toggle.load(std::memory_order_acquire)) return;
+    if (snap.active_pages.empty()) return;
+
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(14.0f, std::min(160.0f, io.DisplaySize.y * 0.22f)), ImGuiCond_FirstUseEver);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoFocusOnAppearing;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.0f, 4.0f));
+    if (ImGui::Begin("##edg_macro_toggle_pill", nullptr, flags)) {
+        const char* label = snap.chinese_ui ? "EDG 宏编辑器" : "EDG Macro";
+        if (ImGui::Button(label)) {
+            s.window_open.store(true, std::memory_order_release);
+            s.push_intent(UiIntent{UiIntentKind::ForceRefresh, {}, {}, {}, 0, {}});
+        }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", snap.chinese_ui ? "打开 EDG 省份宏编辑器（快捷键可于 Anvil 设置中修改）"
+                                                    : "Open EDG Province Macro Editor (hotkey configurable in Anvil settings)");
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleVar();
+}
+
+void draw_map_paint_hud(const RenderSnapshot& snap) {
+    if (!snap.map_paint_armed) return;
+    SharedState& s = shared();
+    const ImGuiIO& io = ImGui::GetIO();
+    ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, 64.0f), ImGuiCond_Always, ImVec2(0.5f, 0.0f));
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoFocusOnAppearing;
+    ImGui::PushStyleColor(ImGuiCol_Border, rgb_to_vec4(snap.map_paint_color, 1.0f));
+    if (ImGui::Begin("##edg_macro_paint_hud", nullptr, flags)) {
+        const bool zh = snap.chinese_ui;
+        ImGui::TextColored(rgb_to_vec4(snap.map_paint_color), "%s", zh ? "[地图左键刷省已开启]" : "[Map Paint Armed]");
+        ImGui::SameLine();
+        if (!snap.map_paint_tier_label.empty()) {
+            ImGui::Text("%s - %s (%s)", snap.map_paint_page_title.c_str(), snap.map_paint_action_label.c_str(),
+                        snap.map_paint_tier_label.c_str());
+        } else {
+            ImGui::Text("%s - %s", snap.map_paint_page_title.c_str(), snap.map_paint_action_label.c_str());
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("%s", zh ? "| 左键地图施放  右键/ESC退出" : "| LMB: Apply  RMB/ESC: Cancel");
+        ImGui::SameLine();
+        if (ImGui::SmallButton(zh ? "退出刷省" : "Exit")) {
+            s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
+        }
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+}
+
+void draw_header_stats(const RenderSnapshot& snap, const edg_macro::PageSnapshot& pdata,
+                       std::size_t filtered_count, std::size_t ready_count) {
+    const bool zh = snap.chinese_ui;
+    if (!pdata.stats.empty()) {
+        for (std::size_t i = 0; i < pdata.stats.size(); ++i) {
+            const auto& st = pdata.stats[i];
+            if (i > 0) ImGui::SameLine(0.0f, 10.0f);
+            const double val = static_cast<double>(st.value_milli) / 1000.0;
+            char val_buf[64]{};
+            if (st.max_value > 0) {
+                std::snprintf(val_buf, sizeof(val_buf), "%s: %.0f / %d", st.label.c_str(), val, st.max_value);
+                const float frac = std::clamp(static_cast<float>(val) / static_cast<float>(st.max_value), 0.0f, 1.0f);
+                ImGui::PushStyleColor(ImGuiCol_PlotHistogram, rgb_to_vec4(st.color, 0.85f));
+                ImGui::ProgressBar(frac, ImVec2(168.0f, 0.0f), val_buf);
+                ImGui::PopStyleColor();
+            } else {
+                if (st.value_milli % 1000 == 0) {
+                    std::snprintf(val_buf, sizeof(val_buf), "%s: %d", st.label.c_str(), st.value_milli / 1000);
+                } else {
+                    std::snprintf(val_buf, sizeof(val_buf), "%s: %.1f", st.label.c_str(), val);
+                }
+                ImGui::TextColored(rgb_to_vec4(st.color), "%s", val_buf);
+            }
+        }
+    }
+    ImGui::TextDisabled(zh ? "省份总计: %zu  |  当前筛选: %zu  |  可执行: %zu"
+                           : "Total: %zu  |  Filtered: %zu  |  Ready: %zu",
+                        pdata.rows.size(), filtered_count, ready_count);
+}
+
+void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
+                          const edg_macro::PageSnapshot& pdata,
+                          const std::vector<std::size_t>& visible_indices) {
+    SharedState& s = shared();
+    const bool zh = snap.chinese_ui;
+
+    ImGui::BeginChild("##allocator_box", ImVec2(0.0f, 0.0f), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+
+    // Row 1: Tier Selector + Toolbar Country Controls
+    bool row1_has_item = false;
+    if (!page.tiers.empty()) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s", zh ? "批量档位:" : "Batch Tier:");
+        row1_has_item = true;
+        for (const auto& t : page.tiers) {
+            ImGui::SameLine();
+            const bool active = (snap.selected_tier_id == t.id);
+            if (active) {
+                ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.68f, 0.52f, 0.20f, 1.0f));
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.78f, 0.62f, 0.26f, 1.0f));
+            }
+            if (ImGui::Button((t.label + "##tier_" + t.id).c_str())) {
+                s.push_intent(UiIntent{UiIntentKind::SelectTier, page.id, {}, t.id, 0, {}});
+            }
+            if (active) ImGui::PopStyleColor(2);
+        }
+    }
+
+    if (!page.toolbar_actions.empty()) {
+        if (row1_has_item) {
+            ImGui::SameLine(0.0f, 18.0f);
+            ImGui::TextDisabled("|");
+        }
+        for (const auto& tb : page.toolbar_actions) {
+            if (row1_has_item) ImGui::SameLine();
+            row1_has_item = true;
+            ImGui::BeginDisabled(!tb.available);
+            ImGui::PushStyleColor(ImGuiCol_Button, rgb_to_vec4(tb.color, 0.80f));
+            if (ImGui::Button((tb.label + "##tb_" + tb.id).c_str())) {
+                s.push_intent(UiIntent{UiIntentKind::ExecuteToolbarAction, page.id, tb.id, {}, 0, {}});
+            }
+            ImGui::PopStyleColor();
+            ImGui::EndDisabled();
+        }
+    }
+
+    // Row 2: World Map Left-Click Paint Arming Bar
+    bool any_paintable = false;
+    for (const auto& a : page.row_actions) {
+        if (a.allow_map_paint) {
+            any_paintable = true;
+            break;
+        }
+    }
+    if (any_paintable) {
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s", zh ? "地图直刷:" : "Map Paint:");
+        ImGui::SameLine();
+        const bool is_off = !snap.map_paint_armed;
+        if (is_off) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.45f, 0.36f, 0.22f, 1.0f));
+        if (ImGui::Button(zh ? "关闭##paint_off" : "Off##paint_off")) {
+            s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
+        }
+        if (is_off) ImGui::PopStyleColor();
+
+        for (const auto& a : page.row_actions) {
+            if (!a.allow_map_paint) continue;
+            ImGui::SameLine();
+            const bool armed = snap.map_paint_armed && snap.map_paint_action_id == a.id;
+            const ImVec4 base_col = rgb_to_vec4(a.color, armed ? 1.0f : 0.48f);
+            ImGui::PushStyleColor(ImGuiCol_Button, base_col);
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, scale_color(rgb_to_vec4(a.color, 0.95f), 1.12f));
+            if (armed) {
+                ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.92f, 0.55f, 1.0f));
+            }
+            if (ImGui::Button((a.short_label + "##paint_" + a.id).c_str())) {
+                if (armed) {
+                    s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
+                } else {
+                    s.push_intent(UiIntent{UiIntentKind::ArmMapPaint, page.id, a.id, snap.selected_tier_id, 0, {}});
+                }
+            }
+            if (armed) ImGui::PopStyleColor();
+            ImGui::PopStyleColor(2);
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip(zh ? "武装地图左键刷省：%s\n开启后地图将自动高亮可执行省份，左键地图直接施放，右键或 ESC 退出。"
+                                     : "Arm world-map left-click paint: %s\nHighlights eligible provinces on the map; LMB applies, RMB/ESC cancels.",
+                                  a.label.c_str());
+            }
+        }
+    }
+
+    // Row 3: One-Click Batch Execution Bar (acts on checked rows, or all filtered rows if none checked)
+    bool any_batchable = false;
+    for (const auto& a : page.row_actions) {
+        if (a.allow_batch) {
+            any_batchable = true;
+            break;
+        }
+    }
+    if (any_batchable) {
+        ImGui::AlignTextToFramePadding();
+        const bool using_checked = !g_ui.checked_provinces.empty();
+        ImGui::TextColored(ImVec4(0.92f, 0.78f, 0.42f, 1.0f), "%s",
+                           zh ? (using_checked ? "一键批量(已勾):" : "一键批量(筛选):")
+                              : (using_checked ? "Batch (Checked):" : "Batch (Filtered):"));
+
+        std::string prev_group;
+        for (std::size_t ai = 0; ai < page.row_actions.size(); ++ai) {
+            const auto& a = page.row_actions[ai];
+            if (!a.allow_batch) continue;
+
+            // Gather eligible target provinces in current visible order
+            std::vector<std::int32_t> targets;
+            targets.reserve(visible_indices.size());
+            for (std::size_t ri : visible_indices) {
+                const auto& r = pdata.rows[ri];
+                if (using_checked && g_ui.checked_provinces.find(r.province_id) == g_ui.checked_provinces.end()) {
+                    continue;
+                }
+                if (ai < r.action_states.size() && r.action_states[ai] == edg_macro::ActionAvailability::Ready) {
+                    targets.push_back(r.province_id);
+                }
+            }
+
+            if (!prev_group.empty() && a.group != prev_group) {
+                ImGui::SameLine(0.0f, 12.0f);
+            } else {
+                ImGui::SameLine();
+            }
+            prev_group = a.group;
+
+            char btn_text[96]{};
+            std::snprintf(btn_text, sizeof(btn_text), "%s (%zu)##batch_%s", a.short_label.c_str(), targets.size(), a.id.c_str());
+
+            ImGui::BeginDisabled(targets.empty() || snap.batch_pending > 0);
+            ImGui::PushStyleColor(ImGuiCol_Button, rgb_to_vec4(a.color, targets.empty() ? 0.25f : 0.72f));
+            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, scale_color(rgb_to_vec4(a.color, 0.92f), 1.1f));
+            if (ImGui::Button(btn_text)) {
+                s.push_intent(UiIntent{UiIntentKind::ExecuteBatchAction, page.id, a.id, snap.selected_tier_id, 0,
+                                       std::move(targets)});
+            }
+            ImGui::PopStyleColor(2);
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                ImGui::SetTooltip(zh ? "按当前列表顺序对 %zu 个可执行省份执行「%s」"
+                                     : "Execute '%s' on %zu ready provinces in current table order",
+                                  targets.size(), a.label.c_str());
+            }
+        }
+    }
+
+    if (snap.batch_pending > 0) {
+        const float frac = snap.batch_total > 0
+                               ? static_cast<float>(snap.batch_processed) / static_cast<float>(snap.batch_total)
+                               : 0.0f;
+        char prog[96]{};
+        std::snprintf(prog, sizeof(prog), zh ? "批量执行中: %zu / %zu (成功 %zu)" : "Batch: %zu / %zu (ok %zu)",
+                      snap.batch_processed, snap.batch_total, snap.batch_succeeded);
+        ImGui::ProgressBar(frac, ImVec2(260.0f, 0.0f), prog);
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.72f, 0.22f, 0.20f, 1.0f));
+        if (ImGui::Button(zh ? "停止批量" : "Stop Batch")) {
+            s.push_intent(UiIntent{UiIntentKind::CancelBatch, {}, {}, {}, 0, {}});
+        }
+        ImGui::PopStyleColor();
+    }
+
+    ImGui::EndChild();
+}
+
+void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
+                     const edg_macro::PageSnapshot& pdata,
+                     const std::vector<std::size_t>& visible_indices) {
+    const bool zh = snap.chinese_ui;
+
+    ImGui::SetNextItemWidth(175.0f);
+    ImGui::InputTextWithHint("##search_prov", zh ? "搜索省名/州/产物..." : "Search province/area/good...",
+                             &g_ui.filter.search_text);
+
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(145.0f);
+    const char* area_preview =
+        g_ui.filter.selected_area.empty() ? (zh ? "全部州" : "All Areas") : g_ui.filter.selected_area.c_str();
+    if (ImGui::BeginCombo("##area_combo", area_preview)) {
+        if (ImGui::Selectable(zh ? "全部州" : "All Areas", g_ui.filter.selected_area.empty())) {
+            g_ui.filter.selected_area.clear();
+        }
+        for (const auto& area : pdata.area_options) {
+            const bool sel = (g_ui.filter.selected_area == area);
+            if (ImGui::Selectable(area.c_str(), sel)) {
+                g_ui.filter.selected_area = area;
+            }
+        }
+        ImGui::EndCombo();
+    }
+
+    ImGui::SameLine();
+    ImGui::Checkbox(zh ? "仅可执行" : "Ready Only", &g_ui.filter.only_any_ready);
+
+    if (g_ui.filter.quick_filter_on.size() != page.quick_filters.size()) {
+        g_ui.filter.quick_filter_on.assign(page.quick_filters.size(), false);
+        for (std::size_t i = 0; i < page.quick_filters.size(); ++i) {
+            g_ui.filter.quick_filter_on[i] = page.quick_filters[i].default_on;
+        }
+    }
+    for (std::size_t i = 0; i < page.quick_filters.size(); ++i) {
+        ImGui::SameLine();
+        bool v = g_ui.filter.quick_filter_on[i];
+        if (ImGui::Checkbox((page.quick_filters[i].label + "##qf_" + page.quick_filters[i].id).c_str(), &v)) {
+            g_ui.filter.quick_filter_on[i] = v;
+        }
+    }
+
+    ImGui::SameLine(0.0f, 12.0f);
+    if (ImGui::SmallButton(zh ? "全选当前" : "Check Visible")) {
+        for (std::size_t ri : visible_indices) g_ui.checked_provinces.insert(pdata.rows[ri].province_id);
+    }
+    ImGui::SameLine();
+    if (ImGui::SmallButton(zh ? "清空勾选" : "Clear Checks")) {
+        g_ui.checked_provinces.clear();
+    }
+    if (!g_ui.checked_provinces.empty()) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.36f, 1.0f), zh ? "(已勾 %zu)" : "(%zu checked)",
+                           g_ui.checked_provinces.size());
+    }
+}
+
+void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
+                         const edg_macro::PageSnapshot& pdata,
+                         const std::vector<std::size_t>& visible_indices) {
+    SharedState& s = shared();
+    const bool zh = snap.chinese_ui;
+
+    const int total_cols = 1 + static_cast<int>(page.columns.size()) + 1;
+    const ImGuiTableFlags tflags = ImGuiTableFlags_Resizable | ImGuiTableFlags_Reorderable | ImGuiTableFlags_Hideable |
+                                   ImGuiTableFlags_Sortable | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerV |
+                                   ImGuiTableFlags_BordersOuter | ImGuiTableFlags_ScrollY |
+                                   ImGuiTableFlags_SizingFixedFit;
+
+    if (!ImGui::BeginTable("##edg_macro_prov_table", total_cols, tflags, ImVec2(0.0f, 0.0f))) return;
+
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("##chk", ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_NoResize | ImGuiTableColumnFlags_WidthFixed, 26.0f);
+
+    for (std::size_t ci = 0; ci < page.columns.size(); ++ci) {
+        const auto& c = page.columns[ci];
+        const std::string& hdr = (ci < page.column_headers.size() && !page.column_headers[ci].empty())
+                                     ? page.column_headers[ci]
+                                     : "Col";
+        ImGuiTableColumnFlags cflags = ImGuiTableColumnFlags_None;
+        float width = 56.0f;
+        switch (c.kind) {
+            case edg_macro::MacroColumnKind::Province: width = 128.0f; break;
+            case edg_macro::MacroColumnKind::Area: width = 112.0f; break;
+            case edg_macro::MacroColumnKind::TradeGood: width = 76.0f; break;
+            case edg_macro::MacroColumnKind::Religion: width = 76.0f; break;
+            case edg_macro::MacroColumnKind::Culture: width = 76.0f; break;
+            case edg_macro::MacroColumnKind::BaseTax:
+            case edg_macro::MacroColumnKind::BaseProduction:
+            case edg_macro::MacroColumnKind::BaseManpower: width = 42.0f; break;
+            case edg_macro::MacroColumnKind::Development: width = 50.0f; break;
+            case edg_macro::MacroColumnKind::Autonomy:
+            case edg_macro::MacroColumnKind::Devastation: width = 52.0f; break;
+            case edg_macro::MacroColumnKind::Core: width = 54.0f; break;
+            default: width = 62.0f; break;
+        }
+        if (c.kind == page.default_sort_col) {
+            cflags |= ImGuiTableColumnFlags_DefaultSort;
+            if (page.default_sort_desc) cflags |= ImGuiTableColumnFlags_PreferSortDescending;
+        }
+        ImGui::TableSetupColumn(hdr.c_str(), cflags | ImGuiTableColumnFlags_WidthFixed, width,
+                                static_cast<ImGuiID>(ci + 1));
+    }
+
+    ImGui::TableSetupColumn(zh ? "操作（+ 与 - 同时常驻）" : "Actions",
+                            ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableHeadersRow();
+
+    // Sync ImGui header click sort into local sort state
+    if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs()) {
+        if (specs->SpecsDirty && specs->SpecsCount > 0) {
+            const auto& sp = specs->Specs[0];
+            if (sp.ColumnUserID >= 1 && sp.ColumnUserID <= page.columns.size()) {
+                const std::size_t col_idx = static_cast<std::size_t>(sp.ColumnUserID - 1);
+                g_ui.sort.column = page.columns[col_idx].kind;
+                g_ui.sort.descending = (sp.SortDirection == ImGuiSortDirection_Descending);
+                // Count ProvinceVar ordinal if applicable
+                std::size_t vord = 0;
+                for (std::size_t k = 0; k < col_idx; ++k) {
+                    if (page.columns[k].kind == edg_macro::MacroColumnKind::ProvinceVar) ++vord;
+                }
+                g_ui.sort.var_col_index = vord;
+            }
+            specs->SpecsDirty = false;
+        }
+    }
+
+    ImGuiListClipper clipper;
+    clipper.Begin(static_cast<int>(visible_indices.size()));
+    while (clipper.Step()) {
+        for (int vis_i = clipper.DisplayStart; vis_i < clipper.DisplayEnd; ++vis_i) {
+            const auto& row = pdata.rows[visible_indices[static_cast<std::size_t>(vis_i)]];
+            ImGui::TableNextRow();
+            ImGui::PushID(row.province_id);
+
+            // Column 0: Check
+            ImGui::TableSetColumnIndex(0);
+            bool chk = g_ui.checked_provinces.find(row.province_id) != g_ui.checked_provinces.end();
+            if (ImGui::Checkbox("##c", &chk)) {
+                if (chk) g_ui.checked_provinces.insert(row.province_id);
+                else g_ui.checked_provinces.erase(row.province_id);
+            }
+
+            // Configured data columns
+            std::size_t var_ord = 0;
+            for (std::size_t ci = 0; ci < page.columns.size(); ++ci) {
+                ImGui::TableSetColumnIndex(static_cast<int>(ci + 1));
+                const auto& c = page.columns[ci];
+                switch (c.kind) {
+                    case edg_macro::MacroColumnKind::Province:
+                        ImGui::TextUnformatted(row.name.c_str());
+                        if (ImGui::IsItemClicked(ImGuiMouseButton_Right)) {
+                            s.push_intent(UiIntent{UiIntentKind::FocusProvince, {}, {}, {}, row.province_id, {}});
+                        }
+                        if (ImGui::IsItemHovered()) {
+                            ImGui::SetTooltip(zh ? "%s (ID %d)\n右键选中该省" : "%s (ID %d)\nRight-click to select province",
+                                              row.name.c_str(), row.province_id);
+                        }
+                        break;
+                    case edg_macro::MacroColumnKind::Area:
+                        ImGui::TextUnformatted(row.area_name.c_str());
+                        break;
+                    case edg_macro::MacroColumnKind::TradeGood:
+                        ImGui::TextUnformatted(row.trade_good.c_str());
+                        break;
+                    case edg_macro::MacroColumnKind::BaseTax:
+                        ImGui::Text("%d", row.base_tax);
+                        break;
+                    case edg_macro::MacroColumnKind::BaseProduction:
+                        ImGui::Text("%d", row.base_production);
+                        break;
+                    case edg_macro::MacroColumnKind::BaseManpower:
+                        ImGui::Text("%d", row.base_manpower);
+                        break;
+                    case edg_macro::MacroColumnKind::Development:
+                        ImGui::TextColored(ImVec4(0.95f, 0.84f, 0.48f, 1.0f), "%d", row.development);
+                        break;
+                    case edg_macro::MacroColumnKind::Autonomy:
+                        ImGui::Text("%.0f%%", static_cast<double>(row.autonomy_milli) / 1000.0);
+                        break;
+                    case edg_macro::MacroColumnKind::Devastation:
+                        ImGui::Text("%.0f%%", static_cast<double>(row.devastation_milli) / 1000.0);
+                        break;
+                    case edg_macro::MacroColumnKind::Core:
+                        if (row.is_state_core) {
+                            ImGui::TextColored(ImVec4(0.35f, 0.82f, 0.45f, 1.0f), "%s", zh ? "全核" : "Full");
+                        } else if (row.is_core) {
+                            ImGui::TextColored(ImVec4(0.65f, 0.85f, 0.45f, 1.0f), "%s", zh ? "自治" : "Terr");
+                        } else {
+                            ImGui::TextColored(ImVec4(0.88f, 0.45f, 0.40f, 1.0f), "%s", zh ? "非核" : "No");
+                        }
+                        break;
+                    case edg_macro::MacroColumnKind::Religion:
+                        ImGui::TextUnformatted(row.religion.c_str());
+                        break;
+                    case edg_macro::MacroColumnKind::Culture:
+                        ImGui::TextUnformatted(row.culture.c_str());
+                        break;
+                    case edg_macro::MacroColumnKind::Owner:
+                        ImGui::TextUnformatted(row.owner_tag.c_str());
+                        break;
+                    case edg_macro::MacroColumnKind::ProvinceVar: {
+                        const std::int32_t raw = var_ord < row.custom_var_milli.size() ? row.custom_var_milli[var_ord] : 0;
+                        ++var_ord;
+                        if (raw % 1000 == 0) ImGui::Text("%d", raw / 1000);
+                        else ImGui::Text("%.1f", static_cast<double>(raw) / 1000.0);
+                        break;
+                    }
+                }
+            }
+
+            // Final column: Action buttons (+ and - simultaneously!)
+            ImGui::TableSetColumnIndex(total_cols - 1);
+            std::string prev_group;
+            for (std::size_t ai = 0; ai < page.row_actions.size(); ++ai) {
+                const auto& act = page.row_actions[ai];
+                const auto avail = ai < row.action_states.size() ? row.action_states[ai]
+                                                                 : edg_macro::ActionAvailability::Ineligible;
+                if (ai > 0) {
+                    const float gap = (!prev_group.empty() && act.group == prev_group) ? 3.0f : 9.0f;
+                    ImGui::SameLine(0.0f, gap);
+                }
+                prev_group = act.group;
+
+                const bool is_ready = (avail == edg_macro::ActionAvailability::Ready);
+                const bool is_blocked = (avail == edg_macro::ActionAvailability::Blocked);
+
+                ImVec4 bg = rgb_to_vec4(act.color, is_ready ? 0.80f : (is_blocked ? 0.22f : 0.10f));
+                ImVec4 hov = scale_color(rgb_to_vec4(act.color, is_ready ? 0.96f : 0.28f), 1.12f);
+                ImVec4 act_col = scale_color(rgb_to_vec4(act.color, 1.0f), 0.90f);
+
+                ImGui::PushStyleColor(ImGuiCol_Button, bg);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hov);
+                ImGui::PushStyleColor(ImGuiCol_ButtonActive, act_col);
+                if (!is_ready) {
+                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.52f, 0.46f, 0.80f));
+                }
+
+                ImGui::PushID(static_cast<int>(ai));
+                const bool clicked = ImGui::SmallButton(act.short_label.c_str());
+                ImGui::PopID();
+
+                if (!is_ready) ImGui::PopStyleColor();
+                ImGui::PopStyleColor(3);
+
+                if (clicked && is_ready) {
+                    s.push_intent(UiIntent{UiIntentKind::ExecuteRowAction, page.id, act.id, snap.selected_tier_id,
+                                           row.province_id, {}});
+                }
+                if (ImGui::IsItemHovered()) {
+                    render_action_tooltip(snap, page, act, row.province_id, avail);
+                }
+            }
+
+            ImGui::PopID();
+        }
+    }
+
+    ImGui::EndTable();
+}
+
+}  // namespace
+
+void draw_macro_ui() {
+    SharedState& s = shared();
+    const auto snap = s.load_snapshot();
+    if (!snap || !snap->in_session || snap->suspended) return;
+
+    draw_map_paint_hud(*snap);
+    draw_floating_toggle_pill(*snap);
+
+    bool open = s.window_open.load(std::memory_order_acquire);
+    if (!open) return;
+
+    const ImGuiIO& io = ImGui::GetIO();
+    if (!g_ui.default_pos_applied) {
+        const float w = std::min(1020.0f, std::max(720.0f, io.DisplaySize.x * 0.62f));
+        const float h = std::min(680.0f, std::max(460.0f, io.DisplaySize.y * 0.68f));
+        ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_FirstUseEver);
+        ImGui::SetNextWindowPos(ImVec2((io.DisplaySize.x - w) * 0.5f, (io.DisplaySize.y - h) * 0.5f),
+                                ImGuiCond_FirstUseEver);
+        g_ui.default_pos_applied = true;
+    }
+
+    const bool zh = snap->chinese_ui;
+    const char* win_title = zh ? "EDG 省份宏编辑器###edg_macro_main_win" : "EDG Province Macro Editor###edg_macro_main_win";
+
+    if (ImGui::Begin(win_title, &open, ImGuiWindowFlags_NoCollapse)) {
+        // Top action strip: page tabs + reload/refresh
+        if (snap->active_pages.empty()) {
+            ImGui::TextWrapped("%s", zh ? "当前国家没有可用的省份宏页面（需要满足 edg_macro_actions/*.txt 中对应页面的国家条件）。"
+                                        : "No active province macro pages for your current country (country_potential not met in edg_macro_actions/*.txt).");
+            if (ImGui::Button(zh ? "重载外部配置" : "Reload Configs")) {
+                s.push_intent(UiIntent{UiIntentKind::ReloadConfigs, {}, {}, {}, 0, {}});
+            }
+        } else {
+            const UiPageMeta* cur_page = nullptr;
+            if (ImGui::BeginTabBar("##macro_pages_tabs", ImGuiTabBarFlags_AutoSelectNewTabs)) {
+                for (const auto& pg : snap->active_pages) {
+                    const bool is_sel = (pg.id == snap->selected_page_id);
+                    if (ImGui::BeginTabItem((pg.title + "##tab_" + pg.id).c_str())) {
+                        cur_page = &pg;
+                        if (!is_sel) {
+                            s.push_intent(UiIntent{UiIntentKind::SelectPage, pg.id, {}, {}, 0, {}});
+                        }
+                        ImGui::EndTabItem();
+                    }
+                }
+                ImGui::EndTabBar();
+            }
+            if (cur_page == nullptr) cur_page = &snap->active_pages.front();
+
+            // Reset per-page sort & checks when switching pages
+            if (g_ui.active_page_id != cur_page->id) {
+                g_ui.active_page_id = cur_page->id;
+                g_ui.sort.column = cur_page->default_sort_col;
+                g_ui.sort.descending = cur_page->default_sort_desc;
+                g_ui.sort.var_col_index = 0;
+                g_ui.filter.selected_area.clear();
+                g_ui.filter.search_text.clear();
+                g_ui.filter.quick_filter_on.clear();
+                g_ui.checked_provinces.clear();
+            }
+
+            // Small utility buttons right-aligned on next line
+            if (ImGui::SmallButton(zh ? "刷新数据" : "Refresh")) {
+                s.push_intent(UiIntent{UiIntentKind::ForceRefresh, {}, {}, {}, 0, {}});
+            }
+            ImGui::SameLine();
+            if (ImGui::SmallButton(zh ? "重载配置" : "Reload Configs")) {
+                s.push_intent(UiIntent{UiIntentKind::ReloadConfigs, {}, {}, {}, 0, {}});
+            }
+            if (!snap->status_banner.empty()) {
+                ImGui::SameLine(0.0f, 12.0f);
+                ImGui::TextColored(ImVec4(0.95f, 0.78f, 0.35f, 1.0f), "%s", snap->status_banner.c_str());
+            }
+
+            const auto& pdata = snap->active_page_data;
+            const auto visible_indices = edg_macro::build_filtered_sorted_indices(pdata.rows, g_ui.filter, g_ui.sort);
+            std::size_t ready_rows = 0;
+            for (std::size_t ri : visible_indices) {
+                for (auto st : pdata.rows[ri].action_states) {
+                    if (st == edg_macro::ActionAvailability::Ready) {
+                        ++ready_rows;
+                        break;
+                    }
+                }
+            }
+
+            draw_header_stats(*snap, pdata, visible_indices.size(), ready_rows);
+            draw_macro_allocator(*snap, *cur_page, pdata, visible_indices);
+            ImGui::Spacing();
+            draw_filter_bar(*snap, *cur_page, pdata, visible_indices);
+            ImGui::Separator();
+            draw_province_table(*snap, *cur_page, pdata, visible_indices);
+        }
+    }
+    ImGui::End();
+
+    if (!open) {
+        s.window_open.store(false, std::memory_order_release);
+    }
+}
+
+}  // namespace edg::macro_actions::detail

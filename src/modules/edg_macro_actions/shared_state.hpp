@@ -1,0 +1,217 @@
+#pragma once
+
+// Thread-safe shared snapshot and intent queue between the EU4 main thread
+// (world/trigger/command execution) and the D3D9 render thread (Dear ImGui).
+
+#include "modules/edg_macro_actions/dsl_parser.hpp"
+#include "modules/edg_macro_actions/table_model.hpp"
+
+#include <anvil/anvil_game.h>
+#include <anvil/anvil_input.h>
+
+#include <atomic>
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace edg::macro_actions::detail {
+
+struct UiActionMeta {
+    std::string id;
+    std::string group;
+    std::string label;
+    std::string short_label;
+    std::uint32_t color = 0x4BA86Au;
+    bool allow_map_paint = true;
+    bool allow_batch = true;
+};
+
+struct UiTierMeta {
+    std::string id;
+    std::string label;
+};
+
+struct UiToolbarMeta {
+    std::string id;
+    std::string label;
+    std::uint32_t color = 0x8F7648u;
+    bool available = true;
+};
+
+struct UiQuickFilterMeta {
+    std::string id;
+    std::string label;
+    bool default_on = false;
+};
+
+struct UiPageMeta {
+    std::string id;
+    std::string title;
+    std::vector<edg_macro::MacroColumnSpec> columns;
+    std::vector<std::string> column_headers;
+    std::vector<UiTierMeta> tiers;
+    std::vector<UiToolbarMeta> toolbar_actions;
+    std::vector<UiQuickFilterMeta> quick_filters;
+    std::vector<UiActionMeta> row_actions;
+    edg_macro::MacroColumnKind default_sort_col = edg_macro::MacroColumnKind::Development;
+    bool default_sort_desc = true;
+};
+
+struct UiTooltipData {
+    std::string page_id;
+    std::string action_id;
+    std::string tier_id;
+    std::int32_t province_id = 0;
+    std::string title;
+    std::string trigger_text;
+    std::string effect_text;
+    edg_macro::ActionAvailability availability = edg_macro::ActionAvailability::Ineligible;
+    bool ready = false;
+};
+
+struct RenderSnapshot {
+    bool in_session = false;
+    bool suspended = false;
+    bool chinese_ui = true;
+    std::string player_tag;
+    std::string selected_page_id;
+    std::string selected_tier_id;
+    std::vector<UiPageMeta> active_pages;
+    edg_macro::PageSnapshot active_page_data;
+
+    // Map paint HUD status
+    bool map_paint_armed = false;
+    std::string map_paint_page_title;
+    std::string map_paint_action_id;
+    std::string map_paint_action_label;
+    std::string map_paint_tier_label;
+    std::uint32_t map_paint_color = 0x4BA86Au;
+
+    // Batch execution status
+    std::size_t batch_pending = 0;
+    std::size_t batch_processed = 0;
+    std::size_t batch_total = 0;
+    std::size_t batch_succeeded = 0;
+
+    std::string status_banner;
+    std::uint64_t version = 0;
+};
+
+enum class UiIntentKind : std::uint8_t {
+    ExecuteRowAction = 1,
+    ExecuteBatchAction = 2,
+    CancelBatch = 3,
+    ExecuteToolbarAction = 4,
+    SelectPage = 5,
+    SelectTier = 6,
+    ArmMapPaint = 7,
+    DisarmMapPaint = 8,
+    FocusProvince = 9,
+    RequestTooltip = 10,
+    ReloadConfigs = 11,
+    ForceRefresh = 12,
+};
+
+struct UiIntent {
+    UiIntentKind kind = UiIntentKind::ForceRefresh;
+    std::string page_id;
+    std::string action_id;
+    std::string tier_id;
+    std::int32_t province_id = 0;
+    std::vector<std::int32_t> batch_provinces;
+};
+
+struct SharedState {
+    // Lifecycle & visibility flags (atomics readable from both D3D9 render thread & WndProc)
+    std::atomic<bool> in_session{false};
+    std::atomic<bool> main_menu{true};
+    std::atomic<bool> in_game_menu{false};
+    std::atomic<bool> module_suspended{false};
+    std::atomic<bool> window_open{false};
+    std::atomic<bool> map_paint_armed{false};
+    std::atomic<bool> has_active_pages{false};
+
+    // Input capture flags written by ImGui render thread, read by WndProc
+    std::atomic<bool> want_mouse{false};
+    std::atomic<bool> want_keyboard{false};
+
+    // Configurable settings mirrored as atomics for zero-lock render thread reads
+    std::atomic<float> ui_scale{1.0f};
+    std::atomic<bool> show_floating_toggle{true};
+    std::atomic<bool> right_click_cancel_paint{true};
+    std::atomic<std::int32_t> batch_per_frame{32};
+    std::atomic<bool> debug_log{false};
+
+    // Anvil services (set during PLUGINS_LOADED, immutable thereafter)
+    const AnvilInputService* overlay_input = nullptr;
+    const AnvilGameService* game_service = nullptr;
+
+    // Published immutable render snapshot (main thread writes, render thread reads copy)
+    std::mutex snapshot_mutex;
+    std::shared_ptr<const RenderSnapshot> snapshot = std::make_shared<RenderSnapshot>();
+
+    // Published hovered tooltip cache
+    std::mutex tooltip_mutex;
+    UiTooltipData tooltip;
+
+    // Render thread -> Main thread intent queue
+    std::mutex intent_mutex;
+    std::deque<UiIntent> intents;
+
+    void push_intent(UiIntent intent) {
+        std::lock_guard lock(intent_mutex);
+        if (intents.size() < 256) {
+            intents.push_back(std::move(intent));
+        }
+    }
+
+    std::vector<UiIntent> drain_intents() {
+        std::vector<UiIntent> out;
+        std::lock_guard lock(intent_mutex);
+        out.reserve(intents.size());
+        while (!intents.empty()) {
+            out.push_back(std::move(intents.front()));
+            intents.pop_front();
+        }
+        return out;
+    }
+
+    std::shared_ptr<const RenderSnapshot> load_snapshot() {
+        std::lock_guard lock(snapshot_mutex);
+        return snapshot;
+    }
+
+    void store_snapshot(std::shared_ptr<const RenderSnapshot> next) {
+        std::lock_guard lock(snapshot_mutex);
+        snapshot = std::move(next);
+    }
+
+    UiTooltipData load_tooltip() {
+        std::lock_guard lock(tooltip_mutex);
+        return tooltip;
+    }
+
+    void store_tooltip(UiTooltipData next) {
+        std::lock_guard lock(tooltip_mutex);
+        tooltip = std::move(next);
+    }
+
+    bool should_draw_overlay() const noexcept {
+        if (!in_session.load(std::memory_order_acquire)) return false;
+        if (main_menu.load(std::memory_order_acquire)) return false;
+        if (in_game_menu.load(std::memory_order_acquire)) return false;
+        if (module_suspended.load(std::memory_order_acquire)) return false;
+        if (window_open.load(std::memory_order_acquire)) return true;
+        if (map_paint_armed.load(std::memory_order_acquire)) return true;
+        return show_floating_toggle.load(std::memory_order_acquire) &&
+               has_active_pages.load(std::memory_order_acquire);
+    }
+};
+
+SharedState& shared() noexcept;
+
+}  // namespace edg::macro_actions::detail

@@ -193,3 +193,75 @@ description = "On: logs dynamic flag switches and texture resize notices to anvi
 affects_gameplay = false
 advanced = true
 restart = false
+
+# ---- edg_macro_actions ----
+
+[setting.macro_actions_hotkey]
+type = "key"
+default = "Shift+M"
+module = "edg_macro_actions"
+label = "Macro editor hotkey"
+description = "Opens and closes the EDG Province Macro Editor window during a campaign."
+affects_gameplay = false
+restart = false
+
+[setting.macro_actions_config_dir]
+type = "string"
+default = "edg_macro_actions"
+module = "edg_macro_actions"
+label = "Macro config folder"
+description = "Mod folder scanned across enabled mods for *.txt province macro page definitions."
+affects_gameplay = false
+restart = false
+
+[setting.macro_actions_show_toggle_button]
+type = "bool"
+default = true
+module = "edg_macro_actions"
+label = "Show floating toggle button"
+description = "On: displays a compact toggle pill on screen whenever your current country has at least one active macro page."
+affects_gameplay = false
+restart = false
+
+[setting.macro_actions_ui_scale]
+type = "float"
+default = 1.0
+min = 0.75
+max = 2.0
+step = 0.05
+module = "edg_macro_actions"
+label = "Macro editor UI scale"
+description = "Font and widget scale multiplier for the EDG Province Macro Editor window."
+affects_gameplay = false
+restart = false
+
+[setting.macro_actions_batch_per_frame]
+type = "int"
+default = 32
+min = 1
+max = 128
+module = "edg_macro_actions"
+label = "Batch commands per frame"
+description = "Maximum number of native custom button commands posted per frame during one-click batch execution."
+affects_gameplay = false
+advanced = true
+restart = false
+
+[setting.macro_actions_right_click_cancel_paint]
+type = "bool"
+default = true
+module = "edg_macro_actions"
+label = "Right-click cancels map paint"
+description = "On: right-clicking the map while map paint mode is armed exits map paint mode."
+affects_gameplay = false
+restart = false
+
+[setting.macro_actions_debug_log]
+type = "bool"
+default = false
+module = "edg_macro_actions"
+label = "Macro actions diagnostic logging"
+description = "On: logs posted custom button commands and config reloads for EDG Province Macro Editor to anvil.log."
+affects_gameplay = false
+advanced = true
+restart = false

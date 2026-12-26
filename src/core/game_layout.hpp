@@ -113,6 +113,17 @@ struct GameLayout {
     // Diplomatic relations upkeep fields (edg_power_rules)
     std::size_t country_dip_excess = 0x98C4;
     std::size_t country_dip_unused = 0x98C8;
+
+    // Session, active player, and CCustomGuiDatabase (shared / edg_macro_actions)
+    std::uintptr_t custom_gui_db_slot = 0;
+    std::size_t root_idler = 0x1E00;
+    std::size_t idler_get_session_slot = 0x80;
+    std::size_t root_player_tag = 0x1E60;
+    std::size_t root_player_kind = 0x1E66;
+    std::uint8_t observer_kind = 7;
+    std::size_t session_server = 0x58;
+    std::size_t session_dummy = 0x55;
+    std::size_t session_allowed = 0x80D;
 };
 
 inline GameLayout g_layout{};

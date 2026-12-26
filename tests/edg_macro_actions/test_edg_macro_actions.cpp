@@ -1,0 +1,238 @@
+#include "core/eu4dll_codec.hpp"
+#include "dsl_parser.hpp"
+#include "table_model.hpp"
+
+#include <cassert>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace {
+
+// Helper that encodes a BMP codepoint using EU4DLL double-byte rules (mirrors transcode_edg.py)
+std::string encode_eu4dll_char(std::uint16_t ucs2) {
+    auto is_internal = [](std::uint8_t b) {
+        switch (b) {
+            case 0x00: case 0x0A: case 0x0D: case 0x22: case 0x24: case 0x40:
+            case 0x5B: case 0x5C: case 0x7B: case 0x7D: case 0x7E: case 0x80:
+            case 0xA3: case 0xA4: case 0xA7: case 0xBD: case 0x20: case 0x2F:
+            case 0x3B: case 0x5D: case 0x5F: case 0x3D: case 0x23:
+                return true;
+            default:
+                return false;
+        }
+    };
+    std::uint8_t lo = static_cast<std::uint8_t>(ucs2 & 0xFFu);
+    std::uint8_t hi = static_cast<std::uint8_t>((ucs2 >> 8) & 0xFFu);
+    std::uint8_t flag = 0x10u;
+    if (is_internal(lo)) {
+        flag |= 0x01u;
+        lo = static_cast<std::uint8_t>((static_cast<int>(lo) + 14) & 0xFF);
+    }
+    if (is_internal(hi)) {
+        flag |= 0x02u;
+        hi = static_cast<std::uint8_t>((static_cast<int>(hi) - 9) & 0xFF);
+    }
+    std::string s;
+    s.push_back(static_cast<char>(flag));
+    s.push_back(static_cast<char>(lo));
+    s.push_back(static_cast<char>(hi));
+    return s;
+}
+
+void test_eu4dll_codec() {
+    using namespace edg::core;
+
+    // 1. Plain Mei UTF-8 passes through unchanged
+    const std::string utf8_in = "布拉格 (Praha) §Y+5§!";
+    assert(decode_game_text_to_utf8(utf8_in, true) == utf8_in);
+
+    // 2. EU4DLL double-byte encoded Chinese ("布拉格" = U+5E03 U+62C9 U+683C)
+    std::string raw_eu4dll = encode_eu4dll_char(0x5E03) + encode_eu4dll_char(0x62C9) + encode_eu4dll_char(0x683C);
+    assert(decode_game_text_to_utf8(raw_eu4dll, false) == "布拉格");
+
+    // 3. EU4DLL byte that triggers internal-char escape (e.g. U+4E2D "中": lo=0x2D ok, U+5C0F "小": hi=0x5C internal!)
+    std::string raw_escaped = encode_eu4dll_char(0x5C0F) + encode_eu4dll_char(0x4E2D) + encode_eu4dll_char(0x56FD);
+    assert(decode_game_text_to_utf8(raw_escaped, false) == "小中国");
+
+    // 4. Color code parsing (both UTF-8 § and single-byte \xA7) + £adm£ icon normalization
+    const std::string colored = "Cost: \xA7R-10\xA7! \xC2\xA3" "adm\xC2\xA3 -> \xC2\xA7G+1 Tax\xC2\xA7!";
+    const auto spans = parse_eu4_colored_text(colored);
+    assert(spans.size() == 4);
+    assert(spans[0].text == "Cost: " && spans[0].is_default);
+    assert(spans[1].text == "-10" && !spans[1].is_default && spans[1].rgb == 0xEE645Cu);
+    assert(spans[2].text == " [ADM] -> " && spans[2].is_default);
+    assert(spans[3].text == "+1 Tax" && !spans[3].is_default && spans[3].rgb == 0x52D17Au);
+}
+
+void test_dsl_parser() {
+    const std::string cfg = R"(
+        edg_macro_page = {
+            id = "EDG_BOH_dev"
+            title_key = "EDG_MACRO_BOH_DEV_TITLE"
+            title_fallback = "Bohemia Dev"
+            priority = 100
+            country_potential = {
+                OR = {
+                    has_reform = EDG_BOH_commune_of_tabor
+                    has_reform = EDG_BOH_prague_clause
+                }
+            }
+            scope = owned
+            parent_window = "EDG_BOH_province_window"
+            header_stats = {
+                stat = { label_key = "TAX_POOL" source = "gov_power:mech/tax" max = 5000 color = { 215 175 65 } }
+            }
+            tiers = {
+                tier = { id = "t1" label = "x1" default = yes }
+                tier = { id = "t5" label = "x5" }
+                tier = { id = "tmax" label = "Max" }
+            }
+            quick_filters = {
+                filter = { id = "core" label = "Core" trigger = { is_core = ROOT } }
+            }
+            columns = { province area base_tax base_production base_manpower development autonomy }
+            default_sort = { column = development descending = yes }
+            row_actions = {
+                action = {
+                    id = "add_tax"
+                    group = "tax"
+                    short_label = "+T"
+                    color = { 55 175 95 }
+                    allow_map_paint = yes
+                    allow_batch = yes
+                    tier_buttons = {
+                        t1 = "EDG_EXPAND_BOH_macro_add_tax_1"
+                        t5 = "EDG_EXPAND_BOH_macro_add_tax_5"
+                        tmax = "EDG_EXPAND_BOH_macro_add_tax_max"
+                    }
+                    fallback_button = "EDG_BOH_button_add_tax"
+                }
+                action = {
+                    id = "sub_tax"
+                    group = "tax"
+                    short_label = "-T"
+                    custom_button = "EDG_BOH_button_remove_tax"
+                }
+            }
+        }
+    )";
+
+    std::vector<edg_macro::MacroPageDef> pages;
+    std::vector<std::string> warnings;
+    edg_macro::parse_macro_config(cfg, "test.txt", pages, warnings);
+    assert(warnings.empty());
+    assert(pages.size() == 1);
+    const auto& p = pages[0];
+    assert(p.id == "EDG_BOH_dev");
+    assert(p.priority == 100);
+    assert(p.parent_window == "EDG_BOH_province_window");
+    assert(p.country_potential.find("EDG_BOH_commune_of_tabor") != std::string::npos);
+    assert(p.header_stats.size() == 1 && p.header_stats[0].max_value == 5000);
+    assert(p.tiers.size() == 3 && p.tiers[0].is_default && p.tiers[2].id == "tmax");
+    assert(p.quick_filters.size() == 1 && p.quick_filters[0].trigger_text == "is_core = ROOT");
+    assert(p.columns.size() == 7);
+    assert(p.row_actions.size() == 2);
+    assert(p.row_actions[0].resolve_button_name("t5") == "EDG_EXPAND_BOH_macro_add_tax_5");
+    assert(p.row_actions[0].resolve_button_name("unknown") == "EDG_BOH_button_add_tax");
+    assert(p.row_actions[1].resolve_button_name("t5") == "EDG_BOH_button_remove_tax");
+
+    // Multi-file override by same id
+    const std::string cfg2 = R"(
+        edg_macro_page = {
+            id = "EDG_BOH_dev"
+            title_fallback = "Overridden"
+            row_actions = { action = { id = "only" custom_button = "BTN_X" } }
+        }
+    )";
+    edg_macro::parse_macro_config(cfg2, "override.txt", pages, warnings);
+    assert(pages.size() == 1);
+    assert(pages[0].title_fallback == "Overridden");
+    assert(pages[0].row_actions.size() == 1);
+}
+
+void test_table_model_and_batch_dispatcher() {
+    using namespace edg_macro;
+
+    std::vector<ProvinceRowSnapshot> rows;
+    {
+        ProvinceRowSnapshot r;
+        r.province_id = 266;
+        r.name = "Praha";
+        r.area_name = "Bohemia";
+        r.base_tax = 10; r.base_production = 10; r.base_manpower = 8; r.development = 28;
+        r.is_core = true; r.is_state_core = true;
+        r.quick_filter_matches = {1};
+        r.action_states = {ActionAvailability::Ready, ActionAvailability::Blocked};
+        rows.push_back(r);
+    }
+    {
+        ProvinceRowSnapshot r;
+        r.province_id = 265;
+        r.name = "Brno";
+        r.area_name = "Moravia";
+        r.base_tax = 4; r.base_production = 5; r.base_manpower = 4; r.development = 13;
+        r.is_core = true; r.is_state_core = false;
+        r.quick_filter_matches = {1};
+        r.action_states = {ActionAvailability::Ready, ActionAvailability::Ready};
+        rows.push_back(r);
+    }
+    {
+        ProvinceRowSnapshot r;
+        r.province_id = 134;
+        r.name = "Wien";
+        r.area_name = "Austria";
+        r.base_tax = 12; r.base_production = 12; r.base_manpower = 10; r.development = 34;
+        r.is_core = false; r.is_state_core = false;
+        r.quick_filter_matches = {0};
+        r.action_states = {ActionAvailability::Ineligible, ActionAvailability::Ineligible};
+        rows.push_back(r);
+    }
+
+    TableFilterState flt;
+    TableSortState sort{MacroColumnKind::Development, 0, true};
+    auto idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 3 && rows[idx[0]].province_id == 134 && rows[idx[2]].province_id == 265);
+
+    flt.only_any_ready = true;
+    idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 2 && rows[idx[0]].province_id == 266);
+
+    flt.only_action_ready_index = 1;
+    idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 1 && rows[idx[0]].province_id == 265);
+
+    flt.only_action_ready_index = -1;
+    flt.search_text = "prah";
+    idx = build_filtered_sorted_indices(rows, flt, sort);
+    assert(idx.size() == 1 && rows[idx[0]].province_id == 266);
+
+    // Paced batch dispatcher
+    BatchDispatcher disp;
+    std::vector<QueuedProvinceCommand> batch;
+    for (int i = 1; i <= 10; ++i) {
+        batch.push_back(QueuedProvinceCommand{"p", "a", "t1", i});
+    }
+    disp.enqueue_many(batch);
+    assert(disp.pending() == 10 && disp.total() == 10);
+
+    std::vector<int> executed;
+    const std::size_t n1 = disp.step(4, [&](const QueuedProvinceCommand& c) {
+        executed.push_back(c.province_id);
+        return (c.province_id % 2) == 1;
+    });
+    assert(n1 == 4 && disp.pending() == 6 && disp.processed() == 4 && disp.succeeded() == 2);
+
+    disp.cancel();
+    assert(disp.empty() && disp.total() == 0);
+}
+
+}  // namespace
+
+int main() {
+    test_eu4dll_codec();
+    test_dsl_parser();
+    test_table_model_and_batch_dispatcher();
+    std::cout << "All edg_macro_actions unit tests passed.\n";
+    return 0;
+}

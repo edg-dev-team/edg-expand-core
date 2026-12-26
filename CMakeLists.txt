@@ -17,6 +17,30 @@ FetchContent_Declare(anvil_sdk
     URL_HASH SHA256=5993e5b2f532808d6fa1cc520cf10bcfd8474395e77652a948027b065f11763a)
 FetchContent_MakeAvailable(anvil_sdk)
 
+# Static Dear ImGui (MIT v1.93.1) vendored offline for edg_macro_actions D3D9 overlay window
+add_library(edg_macro_imgui STATIC
+    third_party/imgui/imgui.cpp
+    third_party/imgui/imgui_draw.cpp
+    third_party/imgui/imgui_tables.cpp
+    third_party/imgui/imgui_widgets.cpp
+    third_party/imgui/misc/cpp/imgui_stdlib.cpp
+    third_party/imgui/backends/imgui_impl_dx9.cpp
+    third_party/imgui/backends/imgui_impl_win32.cpp
+)
+target_include_directories(edg_macro_imgui PUBLIC
+    "${CMAKE_CURRENT_SOURCE_DIR}/third_party/imgui"
+)
+target_compile_definitions(edg_macro_imgui PUBLIC
+    IMGUI_DISABLE_OBSOLETE_FUNCTIONS
+    IMGUI_DISABLE_WIN32_DEFAULT_CLIPBOARD_FUNCTIONS
+    IMGUI_DISABLE_WIN32_DEFAULT_IME_FUNCTIONS
+    IMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
+)
+if(MSVC)
+    set_property(TARGET edg_macro_imgui PROPERTY MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+    target_compile_options(edg_macro_imgui PRIVATE /W3)
+endif()
+
 # Reads plugin.toml, runs `anvil gen` on symbols.toml and settings.toml, builds
 # edg_expand_core.dll and lays out build/plugin/edg-expand-core/.
 # Adds edg_expand_core-check and (with -DEU4_DIR=...) edg_expand_core-deploy.
@@ -41,6 +65,10 @@ anvil_add_plugin(${PROJECT_NAME}
         src/modules/edg_vanilla_fixes/edg_vanilla_fixes.cpp
         src/modules/edg_building_actions/edg_building_actions.cpp
         src/modules/edg_dynamic_flags/edg_dynamic_flags.cpp
+        src/modules/edg_macro_actions/imgui_backend.cpp
+        src/modules/edg_macro_actions/macro_ui.cpp
+        src/modules/edg_macro_actions/edg_macro_actions.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(${PROJECT_NAME} PRIVATE edg_macro_imgui)

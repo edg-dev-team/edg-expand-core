@@ -23,6 +23,7 @@ SUITES = [
     ("edg_building_actions", TESTS_DIR / "edg_building_actions" / "test_building_filter.cpp", ROOT / "src" / "modules" / "edg_building_actions"),
     ("edg_vanilla_fixes", TESTS_DIR / "edg_vanilla_fixes" / "test_vanilla_fixes.cpp", ROOT / "src" / "modules" / "edg_vanilla_fixes"),
     ("edg_dynamic_flags", TESTS_DIR / "edg_dynamic_flags" / "test_edg_dynamic_flags.cpp", ROOT / "src" / "modules" / "edg_dynamic_flags"),
+    ("edg_macro_actions", TESTS_DIR / "edg_macro_actions" / "test_edg_macro_actions.cpp", ROOT / "src" / "modules" / "edg_macro_actions"),
 ]
 
 

@@ -458,4 +458,107 @@ inline std::int32_t read_raw_excess_dip_relations(const void* country) noexcept 
     return diff > 0 ? diff : 0;
 }
 
+// Active local player country tag (follows observed country in observe mode unless `commanding_only` is true).
+inline std::uint64_t active_player_tag(bool commanding_only = false) noexcept {
+    const std::uintptr_t root = game_root_ptr();
+    if (root == 0) return kInvalidTag;
+    std::uint8_t kind = 0;
+    std::uint8_t obs_valid = 0;
+    std::uint64_t tag = kInvalidTag;
+    if (safe_read(root + g_layout.root_player_kind, kind) && kind == g_layout.observer_kind) {
+        if (commanding_only) return kInvalidTag;
+        if (safe_read(root + g_layout.root_player_tag + 0xF, obs_valid) && obs_valid != 0) {
+            (void)safe_read(root + g_layout.root_player_tag + 0x8, tag);
+            return tag;
+        }
+    }
+    (void)safe_read(root + g_layout.root_player_tag, tag);
+    return tag;
+}
+
+inline std::uintptr_t active_player_country(bool commanding_only = false) noexcept {
+    const std::uint64_t tag = active_player_tag(commanding_only);
+    return tag_is_valid(tag) ? country_of_tag(tag) : 0;
+}
+
+// Government Mechanic Power lookup (shared across edg_script_ext & edg_macro_actions).
+inline std::uintptr_t find_gov_power_instance(std::uintptr_t country, std::string_view mechanic_name,
+                                              std::string_view power_name) noexcept {
+    if (country < 0x10000 || (mechanic_name.empty() && power_name.empty())) return 0;
+
+    std::uintptr_t gov_mechs = 0;
+    if (!safe_read(country + g_layout.country_gov_mechanics, gov_mechs) || gov_mechs < 0x10000) return 0;
+
+    std::uintptr_t begin = 0, end = 0;
+    if (!safe_read(gov_mechs + 0x20, begin) || !safe_read(gov_mechs + 0x28, end) ||
+        begin < 0x10000 || end < begin || (end - begin) > 1024 * 8) {
+        return 0;
+    }
+
+    const std::string want_mech = ascii_lower(trim_ascii_view(mechanic_name));
+    const std::string want_power = ascii_lower(trim_ascii_view(power_name));
+
+    for (std::uintptr_t it = begin; it < end; it += 8) {
+        std::uintptr_t inst = 0;
+        if (!safe_read(it, inst) || inst < 0x10000) continue;
+
+        if (!want_mech.empty()) {
+            std::uintptr_t def = 0;
+            std::int32_t mech_tok = 0;
+            if (!safe_read(inst + 0x10, def) || def < 0x10000 || !safe_read(def + 0x8, mech_tok)) continue;
+            const void* tok_gs = call_token_to_string_seh(mech_tok);
+            if (!tok_gs) continue;
+            const std::string got_mech = ascii_lower(copy_game_string(reinterpret_cast<std::uintptr_t>(tok_gs)));
+            if (got_mech != want_mech) continue;
+        }
+
+        std::uintptr_t buckets = 0;
+        std::int32_t mask = 0;
+        std::uint8_t extra = 0;
+        if (!safe_read(inst + 0x28, buckets) || buckets < 0x10000 ||
+            !safe_read(inst + 0x34, mask) || !safe_read(inst + 0x38, extra)) {
+            continue;
+        }
+        if (mask < 0 || mask > 4096) continue;
+        const std::size_t total_slots = static_cast<std::size_t>(mask) + 1u + static_cast<std::size_t>(extra);
+        std::uintptr_t single_candidate = 0;
+        std::size_t occupied_count = 0;
+
+        for (std::size_t slot = 0; slot < total_slots; ++slot) {
+            const std::uintptr_t entry = buckets + slot * 0x100;
+            std::uint8_t dist = 0;
+            if (!safe_read(entry + 4, dist) || dist == 0) continue;
+            ++occupied_count;
+            const std::uintptr_t power_inst = entry + 0x10;
+            single_candidate = power_inst;
+
+            if (!want_power.empty()) {
+                std::int32_t ptok = 0;
+                if (!safe_read(entry + 8, ptok)) continue;
+                const void* tok_gs = call_token_to_string_seh(ptok);
+                if (!tok_gs) continue;
+                const std::string got_power = ascii_lower(copy_game_string(reinterpret_cast<std::uintptr_t>(tok_gs)));
+                if (got_power == want_power) return power_inst;
+            }
+        }
+
+        if (want_power.empty() && occupied_count == 1) {
+            return single_candidate;
+        }
+    }
+    if (!want_mech.empty() && !want_power.empty()) {
+        return find_gov_power_instance(country, {}, power_name);
+    }
+    return 0;
+}
+
+inline std::optional<std::int32_t> read_country_gov_power_raw(std::uintptr_t country, std::string_view mechanic_name,
+                                                              std::string_view power_name) noexcept {
+    const std::uintptr_t inst = find_gov_power_instance(country, mechanic_name, power_name);
+    if (inst == 0) return std::nullopt;
+    std::int32_t raw = 0;
+    if (!safe_read(inst + 0x20, raw)) return std::nullopt;
+    return raw;
+}
+
 }  // namespace edg::core
