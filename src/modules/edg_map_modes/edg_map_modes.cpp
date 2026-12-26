@@ -70,10 +70,6 @@ std::unordered_map<std::string, std::optional<std::string>> g_loc_cache;
 
 // --- Utility & localisation helpers -----------------------------------------
 
-bool is_zh_lang() noexcept {
-    return edg::core::is_chinese_ui_language(g_panels, true);
-}
-
 std::optional<std::string> try_world_localised(std::string_view key) {
     if (!g_in_session || g_world == nullptr || !g_world_has_localised || key.empty()) return std::nullopt;
     const std::string k(key);
@@ -100,11 +96,20 @@ std::optional<std::string> try_world_localised(std::string_view key) {
     return res;
 }
 
-std::string loc_text(const char* yml_key, const char* zh_fallback, const char* en_fallback) {
-    if (yml_key != nullptr && *yml_key != '\0') {
-        if (const auto v = try_world_localised(yml_key)) return *v;
+std::string ui_tr(std::string_view i18n_id, const char* legacy_yml_key = nullptr) {
+    if (legacy_yml_key != nullptr && *legacy_yml_key != '\0') {
+        if (const auto v = try_world_localised(legacy_yml_key)) return *v;
     }
-    return is_zh_lang() ? zh_fallback : en_fallback;
+    const std::string std_yml = edg::core::yml_key_for_i18n_id(i18n_id);
+    if (const auto v = try_world_localised(std_yml)) return *v;
+    return edg::core::plugin_ui_i18n().lookup(i18n_id, g_panels, true);
+}
+
+std::string format_dev_clicks_value(const std::string& val_str) {
+    if (const auto custom_unit = try_world_localised("EDG_MAP_DEV_CLICKS_UNIT")) {
+        return custom_unit->empty() ? val_str : (val_str + " " + *custom_unit);
+    }
+    return edg::core::format_i18n_template(ui_tr(edg::core::i18n_key::map_dev_clicks_value), {{"value", val_str}});
 }
 
 bool valid_tag(const AnvilGameTag& tag) noexcept {
@@ -120,7 +125,7 @@ std::string tag_to_string(const AnvilGameTag& tag) {
 }
 
 std::string country_display_name(const AnvilGameTag& tag) {
-    if (!valid_tag(tag)) return loc_text("EDG_MAP_NONE", "无", "None");
+    if (!valid_tag(tag)) return ui_tr(edg::core::i18n_key::map_none, "EDG_MAP_NONE");
     const std::string code = tag_to_string(tag);
     if (g_world != nullptr && g_world_has_country_name) {
         std::array<char, 128> buf{};
@@ -193,17 +198,20 @@ void update_dev_clicks_legend() {
     const std::int32_t q1 = std::max<std::int32_t>(1, cap / 3);
     const std::int32_t q2 = std::max<std::int32_t>(q1 + 1, (cap * 2) / 3);
 
-    const std::string unit = loc_text("EDG_MAP_DEV_CLICKS_UNIT", "次", "");
-    const std::string unit_suffix = unit.empty() ? std::string() : (" " + unit);
-    const std::string neg_suffix = loc_text("EDG_MAP_DEV_CLICKS_NEG_SUFFIX", "（负值）", " (Negative)");
-
-    const std::string ln_max = "-" + std::to_string(neg_cap) + "+" + unit_suffix + neg_suffix;
-    const std::string ln_1 = "-1" + unit_suffix;
-    const std::string l0 = loc_text("EDG_MAP_DEV_CLICKS_ZERO", "0 次（未提升）", "0 (Unimproved)");
-    const std::string l1 = "1" + unit_suffix;
-    const std::string l2 = std::to_string(q1) + unit_suffix;
-    const std::string l3 = std::to_string(q2) + unit_suffix;
-    const std::string l4 = std::to_string(cap) + "+" + unit_suffix;
+    const std::string neg_cap_s = std::to_string(neg_cap);
+    std::string ln_max;
+    if (const auto custom_neg = try_world_localised("EDG_MAP_DEV_CLICKS_NEG_SUFFIX")) {
+        ln_max = format_dev_clicks_value("-" + neg_cap_s + "+") + *custom_neg;
+    } else {
+        ln_max = edg::core::format_i18n_template(ui_tr(edg::core::i18n_key::map_dev_clicks_neg_max),
+                                                 {{"value", neg_cap_s}});
+    }
+    const std::string ln_1 = format_dev_clicks_value("-1");
+    const std::string l0 = ui_tr(edg::core::i18n_key::map_dev_clicks_zero, "EDG_MAP_DEV_CLICKS_ZERO");
+    const std::string l1 = format_dev_clicks_value("1");
+    const std::string l2 = format_dev_clicks_value(std::to_string(q1));
+    const std::string l3 = format_dev_clicks_value(std::to_string(q2));
+    const std::string l4 = format_dev_clicks_value(std::to_string(cap) + "+");
 
     const AnvilMapLegendEntry entries[] = {
         {dev_clicks_color(-neg_cap, cap), 0, ln_max.c_str()},
@@ -269,13 +277,11 @@ std::size_t describe_dev_clicks(void*, const AnvilMapMode*, std::int32_t provinc
         paint_dev_clicks();
     }
 
-    const std::string label = loc_text("EDG_MAP_DEV_CLICKS_LABEL", "提升发展度次数", "Development Clicks");
-    const std::string unit = loc_text("EDG_MAP_DEV_CLICKS_UNIT", "次", "");
-    const std::string unit_suffix = unit.empty() ? std::string() : (" " + unit);
-    std::string line = label + ": " + std::to_string(live.total) + unit_suffix;
+    const std::string label = ui_tr(edg::core::i18n_key::map_dev_clicks_label, "EDG_MAP_DEV_CLICKS_LABEL");
+    std::string line = label + ": " + format_dev_clicks_value(std::to_string(live.total));
     if (valid_tag(p.owner) && live.total != 0 && live.by_owner != live.total) {
-        const std::string owner_label = loc_text("EDG_MAP_DEV_CLICKS_OWNER", "现任国家提升", "By Current Owner");
-        line += "\n" + owner_label + ": " + std::to_string(live.by_owner) + unit_suffix;
+        const std::string owner_label = ui_tr(edg::core::i18n_key::map_dev_clicks_owner, "EDG_MAP_DEV_CLICKS_OWNER");
+        line += "\n" + owner_label + ": " + format_dev_clicks_value(std::to_string(live.by_owner));
     }
     return write_tooltip_text(line, text, capacity);
 }
@@ -571,30 +577,30 @@ void rebuild_special_panel() {
     };
 
     add_toggle(kSpecialRowOwnedOnlyList,
-               loc_text("EDG_MAP_SPECIAL_OWNED_ONLY_LIST", "仅显示本国已拥有条目", "Only Show Owned Entries"),
+               ui_tr(edg::core::i18n_key::map_special_owned_only_list, "EDG_MAP_SPECIAL_OWNED_ONLY_LIST"),
                g_special.owned_only_list);
     add_toggle(kSpecialRowHighlightOwnedOnly,
-               loc_text("EDG_MAP_SPECIAL_HIGHLIGHT_OWNED", "仅高亮本国省份", "Only Highlight Owned Provinces"),
+               ui_tr(edg::core::i18n_key::map_special_highlight_owned, "EDG_MAP_SPECIAL_HIGHLIGHT_OWNED"),
                g_special.highlight_owned_only);
 
     {
         AnvilPanelRow b{};
         b.kind = ANVIL_PANEL_BUTTON;
-        b.label = push_text_buf(loc_text("EDG_MAP_SPECIAL_SELECT_ALL", "全选当前列表", "Select All"));
+        b.label = push_text_buf(ui_tr(edg::core::i18n_key::map_special_select_all, "EDG_MAP_SPECIAL_SELECT_ALL"));
         b.id = kSpecialRowSelectAll;
         rows.push_back(b);
     }
     {
         AnvilPanelRow b{};
         b.kind = ANVIL_PANEL_BUTTON;
-        b.label = push_text_buf(loc_text("EDG_MAP_SPECIAL_SELECT_NONE", "全不选", "Clear All"));
+        b.label = push_text_buf(ui_tr(edg::core::i18n_key::map_special_select_none, "EDG_MAP_SPECIAL_SELECT_NONE"));
         b.id = kSpecialRowSelectNone;
         rows.push_back(b);
     }
     {
         AnvilPanelRow b{};
         b.kind = ANVIL_PANEL_BUTTON;
-        b.label = push_text_buf(loc_text("EDG_MAP_SPECIAL_RELOAD", "重载外部配置文件", "Reload Config Files"));
+        b.label = push_text_buf(ui_tr(edg::core::i18n_key::map_special_reload, "EDG_MAP_SPECIAL_RELOAD"));
         b.id = kSpecialRowReload;
         rows.push_back(b);
     }
@@ -612,7 +618,7 @@ void rebuild_special_panel() {
     if (g_panel_has_heading) {
         AnvilPanelRow h{};
         h.kind = ANVIL_PANEL_HEADING;
-        h.label = push_text_buf(loc_text("EDG_MAP_SPECIAL_HEADING_FILTERS", "筛选条目", "Filters"));
+        h.label = push_text_buf(ui_tr(edg::core::i18n_key::map_special_heading_filters, "EDG_MAP_SPECIAL_HEADING_FILTERS"));
         h.value = push_text_buf(std::to_string(visible_count) + " / " + std::to_string(g_special.entries.size()));
         h.id = kSpecialRowHeadingFilters;
         h.state = g_special.filters_open ? 1u : 0u;
@@ -625,14 +631,12 @@ void rebuild_special_panel() {
             msg.kind = ANVIL_PANEL_TEXT;
             msg.label = push_text_buf(
                 g_special.owned_only_list
-                    ? loc_text("EDG_MAP_SPECIAL_EMPTY_OWNED",
-                               "本国当前未拥有任何已配置建筑或修正（取消上方勾选可查看全部）",
-                               "No configured entries owned by your country (uncheck above to view all)")
-                    : loc_text("EDG_MAP_SPECIAL_EMPTY_ALL", "未配置任何条目", "No entries configured"));
+                    ? ui_tr(edg::core::i18n_key::map_special_empty_owned, "EDG_MAP_SPECIAL_EMPTY_OWNED")
+                    : ui_tr(edg::core::i18n_key::map_special_empty_all, "EDG_MAP_SPECIAL_EMPTY_ALL"));
             rows.push_back(msg);
         } else {
-            const std::string owned_tag = loc_text("EDG_MAP_SPECIAL_OWNED_TAG", "本国", "Owned");
-            const std::string world_tag = loc_text("EDG_MAP_SPECIAL_WORLD_TAG", "全球", "World");
+            const std::string owned_tag = ui_tr(edg::core::i18n_key::map_special_owned_tag, "EDG_MAP_SPECIAL_OWNED_TAG");
+            const std::string world_tag = ui_tr(edg::core::i18n_key::map_special_world_tag, "EDG_MAP_SPECIAL_WORLD_TAG");
             for (std::size_t i = 0; i < g_special.entries.size(); ++i) {
                 const auto& e = g_special.entries[i];
                 if (!is_entry_visible_in_panel(e, g_special.owned_only_list)) continue;
@@ -652,15 +656,15 @@ void rebuild_special_panel() {
         if (g_panel_has_heading) {
             AnvilPanelRow h{};
             h.kind = ANVIL_PANEL_HEADING;
-            h.label = push_text_buf(loc_text("EDG_MAP_SPECIAL_HEADING_LEGEND", "图例颜色", "Legend"));
+            h.label = push_text_buf(ui_tr(edg::core::i18n_key::map_special_heading_legend, "EDG_MAP_SPECIAL_HEADING_LEGEND"));
             h.id = kSpecialRowHeadingLegend;
             h.state = g_special.legend_open ? 1u : 0u;
             rows.push_back(h);
         }
 
         if (!g_panel_has_heading || g_special.legend_open) {
-            const std::string txt_on = loc_text("EDG_MAP_SPECIAL_ENABLED", "已启用", "Shown");
-            const std::string txt_off = loc_text("EDG_MAP_SPECIAL_DISABLED", "已隐藏", "Hidden");
+            const std::string txt_on = ui_tr(edg::core::i18n_key::map_special_enabled, "EDG_MAP_SPECIAL_ENABLED");
+            const std::string txt_off = ui_tr(edg::core::i18n_key::map_special_disabled, "EDG_MAP_SPECIAL_DISABLED");
             for (const auto& e : g_special.entries) {
                 if (!is_entry_visible_in_panel(e, g_special.owned_only_list)) continue;
                 AnvilPanelRow sw{};
@@ -701,6 +705,9 @@ void handle_special_action(std::uint64_t id, bool from_checkbox, std::uint32_t n
         paint_special_from_cache();
         rebuild_special_panel();
     } else if (id == kSpecialRowReload) {
+        edg::core::plugin_ui_i18n().reload(g_panels, true);
+        g_loc_cache.clear();
+        update_dev_clicks_legend();
         reload_special_configs(true);
         recompute_special_provinces();
     } else if (id == kSpecialRowHeadingFilters && from_checkbox) {
@@ -802,18 +809,18 @@ void rebuild_core_panel() {
 
     const std::string target_disp =
         valid_tag(g_cores.target_tag) ? (country_display_name(g_cores.target_tag) + " (" + tag_to_string(g_cores.target_tag) + ")")
-                                      : loc_text("EDG_MAP_NONE", "无", "None");
+                                      : ui_tr(edg::core::i18n_key::map_none, "EDG_MAP_NONE");
 
     {
         AnvilPanelRow r{};
         r.kind = ANVIL_PANEL_TEXT;
-        r.label = push_text(loc_text("EDG_MAP_CORE_TARGET_COUNTRY", "当前展示国家", "Target Country"));
+        r.label = push_text(ui_tr(edg::core::i18n_key::map_core_target_country, "EDG_MAP_CORE_TARGET_COUNTRY"));
         r.value = push_text(target_disp);
         rows.push_back(r);
     }
     {
         const std::string follow_lbl =
-            loc_text("EDG_MAP_CORE_FOLLOW_SELECT", "点选省份自动切换国家", "Follow Selected Province");
+            ui_tr(edg::core::i18n_key::map_core_follow_select, "EDG_MAP_CORE_FOLLOW_SELECT");
         AnvilPanelRow r{};
         if (g_panel_has_checkbox) {
             r.kind = ANVIL_PANEL_CHECKBOX;
@@ -830,7 +837,7 @@ void rebuild_core_panel() {
     {
         AnvilPanelRow b{};
         b.kind = ANVIL_PANEL_BUTTON;
-        b.label = push_text(loc_text("EDG_MAP_CORE_RESET_PLAYER", "重置为玩家国家", "Reset to Player"));
+        b.label = push_text(ui_tr(edg::core::i18n_key::map_core_reset_player, "EDG_MAP_CORE_RESET_PLAYER"));
         b.id = kCoreRowResetPlayer;
         rows.push_back(b);
     }
@@ -844,18 +851,15 @@ void rebuild_core_panel() {
         CoreCategory::StateCore,       CoreCategory::TerritorialCore, CoreCategory::ForeignHeldCore,
         CoreCategory::PermanentClaim,  CoreCategory::TemporaryClaim,
     };
-    const bool zh = is_zh_lang();
-    const std::string unit_prov = loc_text("EDG_MAP_UNIT_PROVINCES", "省", "prov.");
+    const std::string unit_prov = ui_tr(edg::core::i18n_key::map_unit_provinces, "EDG_MAP_UNIT_PROVINCES");
     for (const CoreCategory cat : order) {
         AnvilPanelRow sw{};
         sw.kind = g_panel_has_swatch ? ANVIL_PANEL_SWATCH : ANVIL_PANEL_TEXT;
-        sw.label = push_text(loc_text(core_category_loc_key(cat), core_category_label(cat, true),
-                                      core_category_label(cat, false)));
+        sw.label = push_text(ui_tr(core_category_i18n_id(cat), core_category_loc_key(cat)));
         sw.value = push_text(std::to_string(g_cores.counts[static_cast<std::size_t>(cat)]) + " " + unit_prov);
         sw.color = core_category_color(cat, true);
         rows.push_back(sw);
     }
-    (void)zh;
 
     const std::uint32_t row_size =
         g_panel_has_checkbox ? static_cast<std::uint32_t>(ANVIL_PANEL_ROW_SIZE_2) : sizeof(AnvilPanelRow);
@@ -990,16 +994,13 @@ std::size_t describe_cores(void*, const AnvilMapMode*, std::int32_t province, ch
     if (!valid_tag(g_cores.target_tag)) return 0;
 
     const CoreCategory cat = g_cores.cache[static_cast<std::size_t>(province)];
-    const std::string cat_label =
-        loc_text(core_category_loc_key(cat), core_category_label(cat, true), core_category_label(cat, false));
+    const std::string cat_label = ui_tr(core_category_i18n_id(cat), core_category_loc_key(cat));
     std::string line = country_display_name(g_cores.target_tag) + ": " + cat_label;
     if (cat == CoreCategory::ForeignHeldCore && valid_tag(p.owner)) {
-        const std::string held_by = loc_text("EDG_MAP_CORE_HELD_BY", "当前持有", "Held by");
-        if (is_zh_lang()) {
-            line += "（" + held_by + ": " + country_display_name(p.owner) + "）";
-        } else {
-            line += " (" + held_by + ": " + country_display_name(p.owner) + ")";
-        }
+        const std::string held_by = ui_tr(edg::core::i18n_key::map_core_held_by, "EDG_MAP_CORE_HELD_BY");
+        const std::string owner_disp = country_display_name(p.owner);
+        line += edg::core::format_i18n_template(ui_tr(edg::core::i18n_key::map_core_held_by_clause),
+                                                {{"label", held_by}, {"owner", owner_disp}});
     }
     return write_tooltip_text(line, text, capacity);
 }
@@ -1010,17 +1011,17 @@ std::size_t describe_cores(void*, const AnvilMapMode*, std::int32_t province, ch
 
 void ensure_panels_created() {
     if (g_panels == nullptr) return;
-    const bool zh = is_zh_lang();
     if (g_special.panel == nullptr) {
-        if (g_panels->create(zh ? "特有修正与建筑筛选" : "Special Modifiers & Buildings", &g_special.panel) ==
-                ANVIL_OK &&
+        const std::string title = ui_tr(edg::core::i18n_key::map_special_panel_title);
+        if (g_panels->create(title.c_str(), &g_special.panel) == ANVIL_OK &&
             g_special.panel != nullptr) {
             g_panels->on_click(g_special.panel, &on_special_click, nullptr);
             if (g_panel_has_events) g_panels->on_event(g_special.panel, &on_special_event, nullptr);
         }
     }
     if (g_cores.panel == nullptr) {
-        if (g_panels->create(zh ? "核心地图控制" : "Core Map Controls", &g_cores.panel) == ANVIL_OK &&
+        const std::string title = ui_tr(edg::core::i18n_key::map_core_panel_title);
+        if (g_panels->create(title.c_str(), &g_cores.panel) == ANVIL_OK &&
             g_cores.panel != nullptr) {
             g_panels->on_click(g_cores.panel, &on_core_click, nullptr);
             if (g_panel_has_events) g_panels->on_event(g_cores.panel, &on_core_event, nullptr);
@@ -1083,17 +1084,16 @@ void bind_map_services_and_register(anvil::Host& host) {
         g_panel_has_swatch = ANVIL_PANEL_SUPPORTS(g_panels, ANVIL_PANEL_CAN_SWATCH) || g_panel_has_events;
     }
 
-    const bool zh = is_zh_lang();
-
     // Register Mode 1: 核心地图 / Core Map
     {
+        const std::string lbl = ui_tr(edg::core::i18n_key::map_core_mode_label);
+        const std::string desc = ui_tr(edg::core::i18n_key::map_core_mode_desc);
         AnvilMapModeInfo info{};
         info.size = sizeof(info);
         info.tab = ANVIL_MAP_TAB_4;
         info.id = "edg-expand-core.cores";
-        info.label = zh ? "核心地图" : "Core Map";
-        info.description = zh ? "展示全核心、自治核心、他国持有核心、永久宣称与临时宣称；支持点选省份动态切换展示国家。"
-                              : "Shows full cores, territorial cores, foreign-held cores, permanent claims and claims; click a province to inspect its owner.";
+        info.label = lbl.c_str();
+        info.description = desc.c_str();
         info.sprite = "GFX_mapmode_states_territories";
         info.describe = &describe_cores;
         if (const AnvilResult r = g_map->register_mode(&info, &g_mode_cores); r != ANVIL_OK) {
@@ -1103,13 +1103,14 @@ void bind_map_services_and_register(anvil::Host& host) {
 
     // Register Mode 2: 特有修正与建筑 / Special Modifiers & Buildings
     {
+        const std::string lbl = ui_tr(edg::core::i18n_key::map_special_mode_label);
+        const std::string desc = ui_tr(edg::core::i18n_key::map_special_mode_desc);
         AnvilMapModeInfo info{};
         info.size = sizeof(info);
         info.tab = ANVIL_MAP_TAB_4;
         info.id = "edg-expand-core.special";
-        info.label = zh ? "特有修正与建筑" : "Special Modifiers & Buildings";
-        info.description = zh ? "展示外部配置文件中指定的特有省份建筑与修正，附带本国已拥有条目筛选面板。"
-                              : "Shows special province buildings and modifiers defined in external configs with an owned-only filter panel.";
+        info.label = lbl.c_str();
+        info.description = desc.c_str();
         info.sprite = "GFX_mapmode_buildings";
         info.describe = &describe_special;
         if (const AnvilResult r = g_map->register_mode(&info, &g_mode_special); r != ANVIL_OK) {
@@ -1119,13 +1120,14 @@ void bind_map_services_and_register(anvil::Host& host) {
 
     // Register Mode 3: 提升发展度次数 / Development Clicks
     {
+        const std::string lbl = ui_tr(edg::core::i18n_key::map_dev_clicks_mode_label);
+        const std::string desc = ui_tr(edg::core::i18n_key::map_dev_clicks_mode_desc);
         AnvilMapModeInfo info{};
         info.size = sizeof(info);
         info.tab = ANVIL_MAP_TAB_4;
         info.id = "edg-expand-core.dev_clicks";
-        info.label = zh ? "提升发展度次数" : "Development Clicks";
-        info.description = zh ? "直读省份提升发展度次数并按正负染红绿梯度，鼠标悬浮显示具体次数。"
-                              : "Directly reads per-province development clicks with red/green gradient and tooltip breakdown.";
+        info.label = lbl.c_str();
+        info.description = desc.c_str();
         info.sprite = "GFX_mapmode_economical";
         info.describe = &describe_dev_clicks;
         if (const AnvilResult r = g_map->register_mode(&info, &g_mode_dev_clicks); r != ANVIL_OK) {

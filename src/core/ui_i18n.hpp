@@ -154,6 +154,27 @@ inline std::string format_i18n_template(std::string_view tmpl,
     return out;
 }
 
+// Converts UTF-8 section sign `§` (0xC2 0xA7) into EU4's native single-byte
+// colour-code prefix `\xA7` (0xA7) for strings passed to EU4's native engine UI
+// (`CEffect::GetDesc`, `CTrigger::GetDesc`, native `GameString` tooltips).
+// Leaves all other UTF-8 multi-byte codepoints (including CJK characters whose
+// continuation bytes equal 0xA7, such as '产' = E4 BA A7) completely intact.
+inline std::string utf8_section_sign_to_eu4_byte(std::string_view text) {
+    std::string out;
+    out.reserve(text.size());
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        if (static_cast<std::uint8_t>(text[i]) == 0xC2u &&
+            i + 1 < text.size() &&
+            static_cast<std::uint8_t>(text[i + 1]) == 0xA7u) {
+            out.push_back('\xA7');
+            ++i;
+        } else {
+            out.push_back(text[i]);
+        }
+    }
+    return out;
+}
+
 // Pure C++20 in-memory i18n lookup store supporting external file overlay over baked fallbacks.
 class UiI18nStore {
 public:
@@ -179,15 +200,17 @@ public:
     }
 
     // Lookup order (within plugin i18n layer):
-    //   1. external i18n/<lang>.toml
-    //   2. baked zh-Hans (when prefer_zh)
+    //   1. external i18n/<lang>.toml (when prefer_lang is true)
+    //   2. baked zh-Hans (when prefer_lang && prefer_zh)
     //   3. external i18n/en.toml
     //   4. baked en
     //   5. key itself
-    std::string lookup(std::string_view key, bool prefer_zh) const {
+    std::string lookup(std::string_view key, bool prefer_zh, bool allow_ext_lang = true) const {
         const std::string k(key);
-        if (const auto it = ext_lang_.find(k); it != ext_lang_.end() && !it->second.empty()) {
-            return it->second;
+        if (allow_ext_lang) {
+            if (const auto it = ext_lang_.find(k); it != ext_lang_.end() && !it->second.empty()) {
+                return it->second;
+            }
         }
         if (prefer_zh) {
             if (const auto it = baked_zh_.find(k); it != baked_zh_.end() && !it->second.empty()) {
@@ -201,6 +224,12 @@ public:
             return it->second;
         }
         return k;
+    }
+
+    // Strict English lookup (never returns external zh-Hans or baked zh-Hans).
+    // Used as non-Mei fallback for EU4 native GameString surfaces.
+    std::string lookup_english(std::string_view key) const {
+        return lookup(key, false, false);
     }
 
 private:

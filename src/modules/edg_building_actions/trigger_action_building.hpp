@@ -130,21 +130,15 @@ inline std::string describe_action_building(void* compiled, void*, bool invert) 
     }
     if (label.empty()) {
         if (trig->filter.require_manufactory.has_value()) {
-            label = *trig->filter.require_manufactory ? "Manufactory" : "Non-Manufactory";
+            label = lookup_game_ui_text(*trig->filter.require_manufactory ? i18n_key::building_kind_manufactory
+                                                                          : i18n_key::building_kind_non_manufactory);
         } else {
-            label = "Building";
+            label = lookup_game_ui_text(i18n_key::building_kind_any);
         }
     }
 
-    const bool zh = should_use_zh_game_text();
-    if (zh) {
-        return invert
-            ? (std::string("触发建筑不是 \xA7Y") + label + "\xA7!")
-            : (std::string("触发建筑为 \xA7Y") + label + "\xA7!");
-    }
-    return invert
-        ? (std::string("Triggering building is NOT \xA7Y") + label + "\xA7!")
-        : (std::string("Triggering building is \xA7Y") + label + "\xA7!");
+    return format_game_ui_text(invert ? i18n_key::building_action_building_no : i18n_key::building_action_building_yes,
+                               {{"label", label}});
 }
 
 inline void destroy_action_building(void* compiled) {

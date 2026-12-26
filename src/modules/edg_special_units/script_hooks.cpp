@@ -349,38 +349,39 @@ std::string unit_display_name(std::string_view unit_id, bool strip_colours) {
     return std::string(unit_id);
 }
 
-std::string_view branch_display_name(std::string_view branch_str, bool zh) noexcept {
-    if (!zh) return branch_str.empty() ? std::string_view("regiment") : branch_str;
-    if (branch_str.empty() || iequals_ascii(branch_str, "regiment")) return "联队";
-    if (iequals_ascii(branch_str, "infantry")) return "步兵";
-    if (iequals_ascii(branch_str, "cavalry")) return "骑兵";
-    if (iequals_ascii(branch_str, "artillery")) return "炮兵";
-    if (iequals_ascii(branch_str, "heavy_ship")) return "重型战舰";
-    if (iequals_ascii(branch_str, "light_ship")) return "轻型战舰";
-    if (iequals_ascii(branch_str, "galley")) return "桨帆船";
-    if (iequals_ascii(branch_str, "transport")) return "运输船";
-    return branch_str;
+std::string branch_display_name(std::string_view branch_str) {
+    using namespace edg::core;
+    if (branch_str.empty() || iequals_ascii(branch_str, "regiment")) return lookup_game_ui_text(i18n_key::special_units_branch_regiment);
+    if (iequals_ascii(branch_str, "infantry")) return lookup_game_ui_text(i18n_key::special_units_branch_infantry);
+    if (iequals_ascii(branch_str, "cavalry")) return lookup_game_ui_text(i18n_key::special_units_branch_cavalry);
+    if (iequals_ascii(branch_str, "artillery")) return lookup_game_ui_text(i18n_key::special_units_branch_artillery);
+    if (iequals_ascii(branch_str, "heavy_ship")) return lookup_game_ui_text(i18n_key::special_units_branch_heavy_ship);
+    if (iequals_ascii(branch_str, "light_ship")) return lookup_game_ui_text(i18n_key::special_units_branch_light_ship);
+    if (iequals_ascii(branch_str, "galley")) return lookup_game_ui_text(i18n_key::special_units_branch_galley);
+    if (iequals_ascii(branch_str, "transport")) return lookup_game_ui_text(i18n_key::special_units_branch_transport);
+    return std::string(branch_str);
 }
 
-std::string recruit_resource_display_name(const RecruitCostEntry& cost, bool zh) {
+std::string recruit_resource_display_name(const RecruitCostEntry& cost) {
+    using namespace edg::core;
     switch (cost.kind) {
-    case RecruitResourceKind::AdmPower: return zh ? "行政点数" : "Admin Power";
-    case RecruitResourceKind::DipPower: return zh ? "外交点数" : "Diplomatic Power";
-    case RecruitResourceKind::MilPower: return zh ? "军事点数" : "Military Power";
-    case RecruitResourceKind::Prestige: return zh ? "威望" : "Prestige";
+    case RecruitResourceKind::AdmPower: return lookup_game_ui_text(i18n_key::special_units_res_adm_power);
+    case RecruitResourceKind::DipPower: return lookup_game_ui_text(i18n_key::special_units_res_dip_power);
+    case RecruitResourceKind::MilPower: return lookup_game_ui_text(i18n_key::special_units_res_mil_power);
+    case RecruitResourceKind::Prestige: return lookup_game_ui_text(i18n_key::special_units_res_prestige);
     case RecruitResourceKind::Legitimacy:
-        if (cost.key == "republican_tradition") return zh ? "共和传统" : "Republican Tradition";
-        if (cost.key == "horde_unity") return zh ? "游牧团结" : "Horde Unity";
-        return zh ? "正统性" : "Legitimacy";
-    case RecruitResourceKind::Devotion: return zh ? "虔诚度" : "Devotion";
-    case RecruitResourceKind::Meritocracy: return zh ? "精英度" : "Meritocracy";
-    case RecruitResourceKind::ArmyTradition: return zh ? "陆军传统" : "Army Tradition";
-    case RecruitResourceKind::NavyTradition: return zh ? "海军传统" : "Navy Tradition";
-    case RecruitResourceKind::Corruption: return zh ? "腐败度" : "Corruption";
-    case RecruitResourceKind::WarExhaustion: return zh ? "厌战度" : "War Exhaustion";
-    case RecruitResourceKind::PatriarchAuthority: return zh ? "牧首权威" : "Patriarch Authority";
-    case RecruitResourceKind::Piety: return zh ? "虔敬度" : "Piety";
-    case RecruitResourceKind::Stability: return zh ? "稳定度" : "Stability";
+        if (cost.key == "republican_tradition") return lookup_game_ui_text(i18n_key::special_units_res_republican_tradition);
+        if (cost.key == "horde_unity") return lookup_game_ui_text(i18n_key::special_units_res_horde_unity);
+        return lookup_game_ui_text(i18n_key::special_units_res_legitimacy);
+    case RecruitResourceKind::Devotion: return lookup_game_ui_text(i18n_key::special_units_res_devotion);
+    case RecruitResourceKind::Meritocracy: return lookup_game_ui_text(i18n_key::special_units_res_meritocracy);
+    case RecruitResourceKind::ArmyTradition: return lookup_game_ui_text(i18n_key::special_units_res_army_tradition);
+    case RecruitResourceKind::NavyTradition: return lookup_game_ui_text(i18n_key::special_units_res_navy_tradition);
+    case RecruitResourceKind::Corruption: return lookup_game_ui_text(i18n_key::special_units_res_corruption);
+    case RecruitResourceKind::WarExhaustion: return lookup_game_ui_text(i18n_key::special_units_res_war_exhaustion);
+    case RecruitResourceKind::PatriarchAuthority: return lookup_game_ui_text(i18n_key::special_units_res_patriarch_authority);
+    case RecruitResourceKind::Piety: return lookup_game_ui_text(i18n_key::special_units_res_piety);
+    case RecruitResourceKind::Stability: return lookup_game_ui_text(i18n_key::special_units_res_stability);
     case RecruitResourceKind::CountryVariable: {
         std::string loc = resolve_localised_utf8(cost.key.c_str(), true);
         if (!loc.empty()) return loc;
@@ -397,16 +398,13 @@ std::uint32_t on_spawn_describe(void*, const AnvilScriptCall* call, char* utf8, 
         std::string unit_id, branch_str;
         std::int32_t count = 1;
         if (!parse_spawn_args(call->value, unit_id, branch_str, count)) return 0;
-        const bool zh = should_use_zh();
         const std::string uname = unit_display_name(unit_id, true);
-        const std::string_view bname = branch_display_name(branch_str, zh);
-        char buf[384] = {};
-        const int n = zh
-            ? std::snprintf(buf, sizeof buf, "生成 %d 支%s（%.*s）特殊联队", count, uname.c_str(),
-                            static_cast<int>(bname.size()), bname.data())
-            : std::snprintf(buf, sizeof buf, "Raise %d %s (%.*s) special regiment(s)", count, uname.c_str(),
-                            static_cast<int>(bname.size()), bname.data());
-        return copy_utf8_result(buf, n, utf8, capacity);
+        const std::string bname = branch_display_name(branch_str);
+        const std::string count_s = std::to_string(count);
+        const std::string text = edg::core::format_game_ui_text(
+            edg::core::i18n_key::special_units_spawn_desc,
+            {{"count", count_s}, {"unit", uname}, {"branch", bname}});
+        return copy_utf8_result(text.c_str(), static_cast<int>(text.size()), utf8, capacity);
     } catch (...) {
         return 0;
     }
@@ -419,54 +417,52 @@ std::uint32_t on_recruit_describe(void*, const AnvilScriptCall* call, char* utf8
         std::string unit_id, branch_str;
         std::int32_t count = 1;
         if (!parse_spawn_args(call->value, unit_id, branch_str, count)) return 0;
-        const bool zh = should_use_zh();
         const std::string uname = unit_display_name(unit_id, true);
-        const std::string_view bname = branch_display_name(branch_str, zh);
-        const int blen = static_cast<int>(bname.size());
-        const char* bptr = bname.data();
+        const std::string bname = branch_display_name(branch_str);
+        const std::string count_s = std::to_string(count);
 
-        char buf[384] = {};
-        int n = 0;
+        std::string text;
         const auto it = g_id_to_unit.find(unit_id);
         std::uintptr_t country = 0, province = 0;
         if (it != g_id_to_unit.end() && resolve_call_scope(call, country, province)) {
             const RecruitAssessment a = assess_recruitment(it->second, country, province);
             if (!a.country_allowed) {
-                n = zh
-                    ? std::snprintf(buf, sizeof buf, "无法招募%s（%.*s）：缺少国家许可", uname.c_str(), blen, bptr)
-                    : std::snprintf(buf, sizeof buf, "Cannot recruit %s (%.*s): missing country license", uname.c_str(), blen, bptr);
+                text = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_recruit_no_country, {{"unit", uname}, {"branch", bname}});
             } else if (!a.province_allowed) {
-                n = zh
-                    ? std::snprintf(buf, sizeof buf, "无法招募%s（%.*s）：缺少省份许可", uname.c_str(), blen, bptr)
-                    : std::snprintf(buf, sizeof buf, "Cannot recruit %s (%.*s): missing province license", uname.c_str(), blen, bptr);
+                text = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_recruit_no_province, {{"unit", uname}, {"branch", bname}});
             } else if (a.has_cap && a.remaining <= 0) {
-                n = zh
-                    ? std::snprintf(buf, sizeof buf, "无法招募%s（%.*s）：已达特殊兵种上限（%d/%d）", uname.c_str(), blen, bptr, a.active, a.cap)
-                    : std::snprintf(buf, sizeof buf, "Cannot recruit %s (%.*s): at special unit cap (%d/%d)", uname.c_str(), blen, bptr,
-                                    a.active, a.cap);
+                const std::string active_s = std::to_string(a.active);
+                const std::string cap_s = std::to_string(a.cap);
+                text = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_recruit_at_cap,
+                    {{"unit", uname}, {"branch", bname}, {"active", active_s}, {"cap", cap_s}});
             } else if (a.has_cap && a.remaining < count) {
-                n = zh
-                    ? std::snprintf(buf, sizeof buf, "招募 %d/%d 支%s（%.*s）特殊联队（上限 %d/%d）", a.remaining, count, uname.c_str(), blen,
-                                    bptr, a.active, a.cap)
-                    : std::snprintf(buf, sizeof buf, "Recruit %d of %d %s (%.*s) special regiment(s) (cap %d/%d)", a.remaining, count,
-                                    uname.c_str(), blen, bptr, a.active, a.cap);
+                const std::string rem_s = std::to_string(a.remaining);
+                const std::string active_s = std::to_string(a.active);
+                const std::string cap_s = std::to_string(a.cap);
+                text = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_recruit_partial,
+                    {{"remaining", rem_s}, {"count", count_s}, {"unit", uname}, {"branch", bname},
+                     {"active", active_s}, {"cap", cap_s}});
             } else if (a.has_cap) {
-                n = zh
-                    ? std::snprintf(buf, sizeof buf, "招募 %d 支%s（%.*s）特殊联队（上限 %d/%d）", count, uname.c_str(), blen, bptr, a.active,
-                                    a.cap)
-                    : std::snprintf(buf, sizeof buf, "Recruit %d %s (%.*s) special regiment(s) (cap %d/%d)", count, uname.c_str(), blen, bptr,
-                                    a.active, a.cap);
+                const std::string active_s = std::to_string(a.active);
+                const std::string cap_s = std::to_string(a.cap);
+                text = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_recruit_capped,
+                    {{"count", count_s}, {"unit", uname}, {"branch", bname}, {"active", active_s}, {"cap", cap_s}});
             } else {
-                n = zh
-                    ? std::snprintf(buf, sizeof buf, "招募 %d 支%s（%.*s）特殊联队", count, uname.c_str(), blen, bptr)
-                    : std::snprintf(buf, sizeof buf, "Recruit %d %s (%.*s) special regiment(s)", count, uname.c_str(), blen, bptr);
+                text = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_recruit_uncapped,
+                    {{"count", count_s}, {"unit", uname}, {"branch", bname}});
             }
         } else {
-            n = zh
-                ? std::snprintf(buf, sizeof buf, "招募 %d 支%s（%.*s）特殊联队", count, uname.c_str(), blen, bptr)
-                : std::snprintf(buf, sizeof buf, "Recruit %d %s (%.*s) special regiment(s)", count, uname.c_str(), blen, bptr);
+            text = edg::core::format_game_ui_text(
+                edg::core::i18n_key::special_units_recruit_uncapped,
+                {{"count", count_s}, {"unit", uname}, {"branch", bname}});
         }
-        return copy_utf8_result(buf, n, utf8, capacity);
+        return copy_utf8_result(text.c_str(), static_cast<int>(text.size()), utf8, capacity);
     } catch (...) {
         return 0;
     }

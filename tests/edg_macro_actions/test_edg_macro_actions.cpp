@@ -398,6 +398,9 @@ void test_ui_i18n() {
     assert(store.lookup("macro.window_title", true) == "EDG 省份宏编辑器");
     assert(store.lookup("macro.row_tip", true) == "{name} (ID {id})\n右键选中");
     assert(store.lookup("macro.only_baked", true) == "仅内置中文");
+    // Strict English lookup must NEVER return external zh-Hans or baked zh-Hans (non-Mei safety)
+    assert(store.lookup_english("macro.window_title") == "EDG Province Macro Editor");
+    assert(store.lookup_english("macro.only_baked") == "Only Baked EN");
 
     // 2. Automatic EU4 .yml key derivation
     assert(yml_key_for_i18n_id("macro.window_title") == "EDG_UI_MACRO_WINDOW_TITLE");
@@ -407,6 +410,11 @@ void test_ui_i18n() {
     const std::string f1 = format_i18n_template(
         "Batch: {ok}/{total} ({ok} ok, {unknown})", {{"total", "10"}, {"ok", "7"}});
     assert(f1 == "Batch: 7/10 (7 ok, {unknown})");
+
+    // 4. UTF-8 '§' (0xC2 0xA7) -> native EU4 single-byte '\xA7' without corrupting CJK bytes ('产' = E4 BA A7)
+    const std::string utf8_src = "\xE7\x94\x9F\xE4\xBA\xA7 \xC2\xA7Y" "10\xC2\xA7!";
+    const std::string native_dst = utf8_section_sign_to_eu4_byte(utf8_src);
+    assert(native_dst == "\xE7\x94\x9F\xE4\xBA\xA7 \xA7Y" "10\xA7!");
 }
 
 }  // namespace

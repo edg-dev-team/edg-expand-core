@@ -28,8 +28,8 @@ bool localise_key_raw(const char* key, char* out_buf, std::size_t out_cap, std::
 std::string strip_eu4_colour_codes(std::string_view sv);
 std::string resolve_localised_utf8(const char* key, bool strip_colours);
 std::string unit_display_name(std::string_view unit_id, bool strip_colours);
-std::string_view branch_display_name(std::string_view branch_str, bool zh) noexcept;
-std::string recruit_resource_display_name(const RecruitCostEntry& cost, bool zh);
+std::string branch_display_name(std::string_view branch_str);
+std::string recruit_resource_display_name(const RecruitCostEntry& cost);
 
 // num_of_special_units & create_unit_forcelimit_percentage hooks
 std::int32_t detour_parse_count_category(const void* name_std_string) noexcept;

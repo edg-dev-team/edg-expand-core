@@ -181,7 +181,15 @@ public:
                        bool default_zh_when_unavailable = true) {
         ensure_loaded(panels, default_zh_when_unavailable);
         std::lock_guard lock(mutex_);
-        return store_.lookup(key, prefer_zh_);
+        return store_.lookup(key, prefer_zh_, true);
+    }
+
+    // Strict English lookup (ignores external non-English files & baked zh-Hans).
+    // Safe for EU4 native GameString surfaces when Mei UTF-8 is NOT active.
+    std::string lookup_english(std::string_view key, const AnvilPanelService* panels = nullptr) {
+        ensure_loaded(panels, false);
+        std::lock_guard lock(mutex_);
+        return store_.lookup_english(key);
     }
 
 private:
@@ -195,6 +203,41 @@ private:
 inline PluginUiI18n& plugin_ui_i18n() {
     static PluginUiI18n inst;
     return inst;
+}
+
+// Unified lookup for EU4 native engine text surfaces (CEffect::GetDesc, CTrigger::GetDesc,
+// native GameString tooltips).
+// Priority:
+//   1. Legacy EU4 `.yml` key (if provided, works for both Mei & non-Mei EU4DLL)
+//   2. Standard EU4 `.yml` override key `EDG_UI_<SECTION>_<KEY>`
+//   3. External `i18n/<lang>.toml` > baked `ui_i18n.gen.hpp`, strictly gated by
+//      `should_use_zh_game_text()` so non-Mei players never receive raw UTF-8 CJK;
+//      UTF-8 `§` is automatically converted to EU4 native single-byte `\xA7`.
+inline std::string lookup_game_ui_text(std::string_view i18n_id,
+                                       const char* legacy_yml_key = nullptr,
+                                       bool* out_from_yml = nullptr) {
+    if (out_from_yml != nullptr) *out_from_yml = false;
+    if (legacy_yml_key != nullptr && legacy_yml_key[0] != '\0') {
+        if (auto loc = try_localise_key(legacy_yml_key)) {
+            if (out_from_yml != nullptr) *out_from_yml = true;
+            return *loc;
+        }
+    }
+    const std::string std_yml = yml_key_for_i18n_id(i18n_id);
+    if (auto loc = try_localise_key(std_yml.c_str())) {
+        if (out_from_yml != nullptr) *out_from_yml = true;
+        return *loc;
+    }
+    const bool use_zh = should_use_zh_game_text();
+    const std::string raw = use_zh ? plugin_ui_i18n().lookup(i18n_id, nullptr, false)
+                                   : plugin_ui_i18n().lookup_english(i18n_id, nullptr);
+    return utf8_section_sign_to_eu4_byte(raw);
+}
+
+inline std::string format_game_ui_text(std::string_view i18n_id,
+                                       std::initializer_list<std::pair<std::string_view, std::string_view>> args,
+                                       const char* legacy_yml_key = nullptr) {
+    return format_i18n_template(lookup_game_ui_text(i18n_id, legacy_yml_key), args);
 }
 
 }  // namespace edg::core

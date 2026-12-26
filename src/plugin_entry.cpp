@@ -9,6 +9,7 @@
 
 #include "core/effect_engine.hpp"
 #include "core/game_layout.hpp"
+#include "core/localisation.hpp"
 #include "core/module.hpp"
 #include "core/on_action_engine.hpp"
 #include "core/trigger_engine.hpp"
@@ -103,6 +104,11 @@ public:
         mark("edg_map_modes", edg::map_modes::init(ctx));
         mark("edg_dynamic_flags", edg::dynamic_flags::init(ctx));
         mark("edg_macro_actions", edg::macro_actions::init(ctx));
+
+        // Preload external UI i18n catalog once all plugins (including anvil-overlay) are loaded
+        host.subscribe(ANVIL_EVENT_PLUGINS_LOADED, []() {
+            edg::core::plugin_ui_i18n().reload(nullptr, true);
+        });
 
         host.info("edg-expand-core v1.0.0 loaded on Anvil {} (active modules: [{}], custom effects: {}, custom triggers: {}, custom on_actions: {})",
                   host.anvil_version(),

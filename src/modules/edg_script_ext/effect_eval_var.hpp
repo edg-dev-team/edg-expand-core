@@ -286,12 +286,8 @@ inline std::string describe_eval_var(void* compiled, void* scope) {
     }
     val = postprocess_eval_value(*eff, val, scope, cur);
 
-    const bool zh = should_use_zh_game_text();
     const std::string num = format_fixed_milli(val);
-    if (zh) {
-        return std::string("将变量 \xA7Y") + eff->single_var_name + "\xA7! 设为 \xA7Y" + num + "\xA7!";
-    }
-    return std::string("Set variable \xA7Y") + eff->single_var_name + "\xA7! to \xA7Y" + num + "\xA7!";
+    return format_game_ui_text(i18n_key::script_var_set, {{"var", eff->single_var_name}, {"value", num}});
 }
 
 inline void destroy_eval_var(void* compiled) {

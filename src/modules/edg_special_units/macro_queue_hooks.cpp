@@ -1,5 +1,6 @@
 #include "modules/edg_special_units/macro_queue_hooks.hpp"
 
+#include "core/localisation.hpp"
 #include "modules/edg_special_units/definitions.hpp"
 #include "modules/edg_special_units/runtime_store.hpp"
 #include "modules/edg_special_units/script_hooks.hpp"
@@ -479,35 +480,33 @@ bool detour_macro_row_tooltip(void* kind, void* context, void* tooltip) noexcept
         destroy_game_string_safe(&effects);
 
         if (country >= 0x10000) {
-            const bool zh = should_use_zh();
             const RecruitAssessment a = assess_recruitment(idx, country, 0);
             if (a.has_cap) {
-                char buf[384] = {};
                 const std::int32_t used = a.active + a.queued;
-                const char* col = used < a.cap ? "\xA7G" : "\xA7R";
-                const int n = zh
-                    ? std::snprintf(buf, sizeof buf, "\n%s特殊兵种上限：%d / %d\xA7!（现役：\xA7Y%d\xA7!，训练中：\xA7Y%d\xA7!）", col, used,
-                                    a.cap, a.active, a.queued)
-                    : std::snprintf(buf, sizeof buf, "\n%sSpecial Unit Cap: %d / %d\xA7! (Active: \xA7Y%d\xA7!, Training: \xA7Y%d\xA7!)", col,
-                                    used, a.cap, a.active, a.queued);
-                if (n > 0) append_cstr_safe(tooltip, buf, static_cast<std::size_t>(n));
+                const std::string_view col = used < a.cap ? "\xA7G" : "\xA7R";
+                const std::string used_s = std::to_string(used);
+                const std::string cap_s = std::to_string(a.cap);
+                const std::string active_s = std::to_string(a.active);
+                const std::string queued_s = std::to_string(a.queued);
+                const std::string line = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_macro_cap_line,
+                    {{"color", col}, {"used", used_s}, {"cap", cap_s}, {"active", active_s}, {"queued", queued_s}});
+                if (!line.empty()) append_cstr_safe(tooltip, line.c_str(), line.size());
             }
             for (const RecruitCostEntry& c : u.recruit_costs) {
                 std::int32_t have = 0;
                 const bool afford = can_afford_single_cost(country, c, have);
                 const std::string cost_s = format_milli_compact(c.amount_milli);
                 const std::string have_s = format_milli_compact(have);
-                const std::string rname = recruit_resource_display_name(c, zh);
+                const std::string rname = recruit_resource_display_name(c);
                 const bool is_penalty =
                     (c.kind == RecruitResourceKind::Corruption || c.kind == RecruitResourceKind::WarExhaustion);
-                const char* col = afford ? "\xA7G" : "\xA7R";
-                char buf[384] = {};
-                const int n = zh
-                    ? std::snprintf(buf, sizeof buf, "\n%s招募消耗（\xA7Y%s\xA7!%s）：%s%s\xA7!（当前：\xA7Y%s\xA7!）", col, rname.c_str(), col,
-                                    is_penalty ? "+" : "-", cost_s.c_str(), have_s.c_str())
-                    : std::snprintf(buf, sizeof buf, "\n%sRecruit Cost (\xA7Y%s\xA7!%s): %s%s\xA7! (Current: \xA7Y%s\xA7!)", col, rname.c_str(),
-                                    col, is_penalty ? "+" : "-", cost_s.c_str(), have_s.c_str());
-                if (n > 0) append_cstr_safe(tooltip, buf, static_cast<std::size_t>(n));
+                const std::string_view col = afford ? "\xA7G" : "\xA7R";
+                const std::string_view sign = is_penalty ? "+" : "-";
+                const std::string line = edg::core::format_game_ui_text(
+                    edg::core::i18n_key::special_units_macro_cost_line,
+                    {{"color", col}, {"resource", rname}, {"sign", sign}, {"cost", cost_s}, {"have", have_s}});
+                if (!line.empty()) append_cstr_safe(tooltip, line.c_str(), line.size());
             }
         }
     } catch (...) {

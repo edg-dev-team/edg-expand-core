@@ -125,13 +125,8 @@ inline std::string describe_subject_chain_holds(void* compiled, void* scope, boo
         }
     }
 
-    const bool zh = game_text_is_utf8();
-    if (zh) {
-        return invert ? ("非由\xA7Y" + who_label + "\xA7!或其任意层级非朝贡属国持有")
-                      : ("由\xA7Y" + who_label + "\xA7!或其任意层级非朝贡属国持有");
-    }
-    return invert ? ("NOT owned by \xA7Y" + who_label + "\xA7! or its subject chain")
-                  : ("Owned by \xA7Y" + who_label + "\xA7! or its subject chain");
+    return format_game_ui_text(invert ? i18n_key::script_subject_chain_no : i18n_key::script_subject_chain_yes,
+                               {{"who", who_label}});
 }
 
 inline void destroy_subject_chain_holds(void* compiled) {
@@ -245,9 +240,7 @@ inline std::string describe_has_any_construction(void* compiled, void*, bool inv
         return loc.empty() ? t->custom_tooltip_key : loc;
     }
     const bool eff_inv = t->expect_yes ? invert : !invert;
-    const bool zh = game_text_is_utf8();
-    return eff_inv ? (zh ? "省份当前没有任何进行中的建造或行政项目" : "Province has NO ongoing construction")
-                   : (zh ? "省份当前有正在进行的建造或行政项目" : "Province has an ongoing construction");
+    return lookup_game_ui_text(eff_inv ? i18n_key::script_has_construction_no : i18n_key::script_has_construction_yes);
 }
 
 inline void destroy_has_any_construction(void* compiled) {

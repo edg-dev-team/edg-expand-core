@@ -454,11 +454,7 @@ inline std::string describe_raze_province(void* compiled, void* scope) {
         const std::string loc = localise_key(eff->custom_tooltip_key.c_str());
         return loc.empty() ? eff->custom_tooltip_key : loc;
     }
-    const bool zh = game_text_is_utf8();
-    if (eff->all_eligible) {
-        return zh ? "焚掠国内所有符合条件的省份并获取对应君主点数" : "Raze all eligible provinces for Monarch Power";
-    }
-    return zh ? "焚掠该省份并获取对应君主点数" : "Raze province for Monarch Power";
+    return lookup_game_ui_text(eff->all_eligible ? i18n_key::script_raze_all_eligible : i18n_key::script_raze_province);
 }
 
 inline void destroy_raze_province(void* compiled) {
@@ -560,13 +556,10 @@ inline std::string describe_can_raze_province(void* compiled, void*, bool invert
         const std::string loc = localise_key(t->custom_tooltip_key.c_str());
         return loc.empty() ? t->custom_tooltip_key : loc;
     }
-    const bool zh = game_text_is_utf8();
     if (t->any_owned) {
-        return invert ? (zh ? "国内没有可焚掠的省份" : "Has no province eligible for razing")
-                      : (zh ? "国内存在至少一个可焚掠的省份" : "Has at least one province eligible for razing");
+        return lookup_game_ui_text(invert ? i18n_key::script_can_raze_any_no : i18n_key::script_can_raze_any_yes);
     }
-    return invert ? (zh ? "该省份不可被焚掠" : "Province cannot be razed")
-                  : (zh ? "该省份可以被焚掠" : "Province can be razed");
+    return lookup_game_ui_text(invert ? i18n_key::script_can_raze_prov_no : i18n_key::script_can_raze_prov_yes);
 }
 
 inline void destroy_can_raze_province(void* compiled) {

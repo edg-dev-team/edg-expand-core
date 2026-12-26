@@ -125,43 +125,43 @@ inline bool target_positive_is_bad(TargetKind kind) noexcept {
            kind == TargetKind::LocalAutonomy || kind == TargetKind::Devastation;
 }
 
-inline std::string target_display_name(const CompiledAddValueEffect& eff, bool zh) {
+inline std::string target_display_name(const CompiledAddValueEffect& eff) {
     switch (eff.target) {
-    case TargetKind::Treasury: return zh ? "杜卡特" : "Ducats";
-    case TargetKind::AdmPower: return zh ? "行政点数" : "Administrative Power";
-    case TargetKind::DipPower: return zh ? "外交点数" : "Diplomatic Power";
-    case TargetKind::MilPower: return zh ? "军事点数" : "Military Power";
-    case TargetKind::Prestige: return zh ? "威望" : "Prestige";
-    case TargetKind::Legitimacy: return zh ? "正统性" : "Legitimacy";
-    case TargetKind::RepublicanTradition: return zh ? "共和传统" : "Republican Tradition";
-    case TargetKind::HordeUnity: return zh ? "游牧团结" : "Horde Unity";
-    case TargetKind::Devotion: return zh ? "虔诚" : "Devotion";
-    case TargetKind::Meritocracy: return zh ? "天命/贤能值" : "Meritocracy";
-    case TargetKind::ReformProgress: return zh ? "政府改革进度" : "Government Reform Progress";
+    case TargetKind::Treasury: return lookup_game_ui_text(i18n_key::script_target_treasury);
+    case TargetKind::AdmPower: return lookup_game_ui_text(i18n_key::script_target_adm_power);
+    case TargetKind::DipPower: return lookup_game_ui_text(i18n_key::script_target_dip_power);
+    case TargetKind::MilPower: return lookup_game_ui_text(i18n_key::script_target_mil_power);
+    case TargetKind::Prestige: return lookup_game_ui_text(i18n_key::script_target_prestige);
+    case TargetKind::Legitimacy: return lookup_game_ui_text(i18n_key::script_target_legitimacy);
+    case TargetKind::RepublicanTradition: return lookup_game_ui_text(i18n_key::script_target_republican_tradition);
+    case TargetKind::HordeUnity: return lookup_game_ui_text(i18n_key::script_target_horde_unity);
+    case TargetKind::Devotion: return lookup_game_ui_text(i18n_key::script_target_devotion);
+    case TargetKind::Meritocracy: return lookup_game_ui_text(i18n_key::script_target_meritocracy);
+    case TargetKind::ReformProgress: return lookup_game_ui_text(i18n_key::script_target_reform_progress);
     case TargetKind::GovernmentPower: {
         if (!eff.power_type_name.empty()) {
             const std::string loc = localise_key(eff.power_type_name.c_str());
             if (!loc.empty() && loc != eff.power_type_name) return loc;
             return eff.power_type_name;
         }
-        return zh ? "政府机制进度" : "Government Power";
+        return lookup_game_ui_text(i18n_key::script_target_gov_power);
     }
     case TargetKind::ScriptVariable: return eff.target_var_name;
-    case TargetKind::Stability: return zh ? "稳定度" : "Stability";
-    case TargetKind::ArmyTradition: return zh ? "陆军传统" : "Army Tradition";
-    case TargetKind::NavyTradition: return zh ? "海军传统" : "Navy Tradition";
-    case TargetKind::Corruption: return zh ? "腐败度" : "Corruption";
-    case TargetKind::WarExhaustion: return zh ? "厌战度" : "War Exhaustion";
-    case TargetKind::Manpower: return zh ? "人力（千）" : "Manpower (k)";
-    case TargetKind::Absolutism: return zh ? "专制度" : "Absolutism";
-    case TargetKind::BaseTax: return zh ? "基础税收" : "Base Tax";
-    case TargetKind::BaseProduction: return zh ? "基础生产" : "Base Production";
-    case TargetKind::BaseManpower: return zh ? "基础人力" : "Base Manpower";
-    case TargetKind::LocalAutonomy: return zh ? "当地自治度" : "Local Autonomy";
-    case TargetKind::Devastation: return zh ? "荒废度" : "Devastation";
+    case TargetKind::Stability: return lookup_game_ui_text(i18n_key::script_target_stability);
+    case TargetKind::ArmyTradition: return lookup_game_ui_text(i18n_key::script_target_army_tradition);
+    case TargetKind::NavyTradition: return lookup_game_ui_text(i18n_key::script_target_navy_tradition);
+    case TargetKind::Corruption: return lookup_game_ui_text(i18n_key::script_target_corruption);
+    case TargetKind::WarExhaustion: return lookup_game_ui_text(i18n_key::script_target_war_exhaustion);
+    case TargetKind::Manpower: return lookup_game_ui_text(i18n_key::script_target_manpower);
+    case TargetKind::Absolutism: return lookup_game_ui_text(i18n_key::script_target_absolutism);
+    case TargetKind::BaseTax: return lookup_game_ui_text(i18n_key::script_target_base_tax);
+    case TargetKind::BaseProduction: return lookup_game_ui_text(i18n_key::script_target_base_production);
+    case TargetKind::BaseManpower: return lookup_game_ui_text(i18n_key::script_target_base_manpower);
+    case TargetKind::LocalAutonomy: return lookup_game_ui_text(i18n_key::script_target_local_autonomy);
+    case TargetKind::Devastation: return lookup_game_ui_text(i18n_key::script_target_devastation);
     case TargetKind::Invalid: break;
     }
-    return zh ? "未知数值" : "Value";
+    return lookup_game_ui_text(i18n_key::script_target_unknown);
 }
 
 inline void* compile_add_value_from_var(const RawBlock& block) {
@@ -539,26 +539,22 @@ inline std::string describe_add_value_from_var(void* compiled, void* scope) {
                                          ? (eval.value_milli / kFixedScale) * kFixedScale
                                          : eval.value_milli;
 
-    const bool zh = game_text_is_utf8();
-    const std::string label = target_display_name(*eff, zh);
+    const std::string label = target_display_name(*eff);
 
     if (eff->mode == ApplyMode::Set) {
         const std::string num = format_fixed_milli(shown_milli, false);
         const bool has_color = label.find('\xA7') != std::string::npos;
         const std::string styled_label = has_color ? label : ("\xA7Y" + label + "\xA7!");
-        return zh ? ("将 " + styled_label + " 设为 \xA7Y" + num + "\xA7!")
-                  : ("Set " + styled_label + " to \xA7Y" + num + "\xA7!");
+        return format_game_ui_text(i18n_key::script_add_value_set, {{"label", styled_label}, {"value", num}});
     }
 
     const bool negative = shown_milli < 0;
     const bool good = target_positive_is_bad(eff->target) ? negative : !negative;
-    const char* col = (shown_milli == 0) ? "\xA7Y" : (good ? "\xA7G" : "\xA7R");
+    const std::string_view col = (shown_milli == 0) ? "\xA7Y" : (good ? "\xA7G" : "\xA7R");
     const std::string num = format_fixed_milli(shown_milli, true);
 
-    if (zh) {
-        return std::string(negative ? "失去 " : "获得 ") + col + num + "\xA7! " + label;
-    }
-    return std::string(negative ? "Lose " : "Gain ") + col + num + "\xA7! " + label;
+    return format_game_ui_text(negative ? i18n_key::script_add_value_lose : i18n_key::script_add_value_gain,
+                               {{"color", col}, {"value", num}, {"label", label}});
 }
 
 inline void destroy_add_value_from_var(void* compiled) {

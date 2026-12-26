@@ -69,15 +69,15 @@ constexpr const char* core_category_loc_key(CoreCategory cat) noexcept {
     }
 }
 
-constexpr const char* core_category_label(CoreCategory cat, bool zh = true) noexcept {
+constexpr const char* core_category_i18n_id(CoreCategory cat) noexcept {
     switch (cat) {
-        case CoreCategory::StateCore: return zh ? "全核心" : "Full Core";
-        case CoreCategory::TerritorialCore: return zh ? "自治核心" : "Territorial Core";
-        case CoreCategory::ForeignHeldCore: return zh ? "被他人占领的核心" : "Foreign-Held Core";
-        case CoreCategory::PermanentClaim: return zh ? "永久宣称" : "Permanent Claim";
-        case CoreCategory::TemporaryClaim: return zh ? "临时宣称" : "Claim";
+        case CoreCategory::StateCore: return "map.core_state";
+        case CoreCategory::TerritorialCore: return "map.core_territorial";
+        case CoreCategory::ForeignHeldCore: return "map.core_foreign";
+        case CoreCategory::PermanentClaim: return "map.core_perm_claim";
+        case CoreCategory::TemporaryClaim: return "map.core_temp_claim";
         case CoreCategory::Unrelated:
-        default: return zh ? "无关省份" : "Unrelated";
+        default: return "map.core_unrelated";
     }
 }
 

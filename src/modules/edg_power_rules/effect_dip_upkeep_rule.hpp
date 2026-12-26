@@ -14,6 +14,7 @@
 //   }
 
 #include "core/effect_engine.hpp"
+#include "core/localisation.hpp"
 #include "power_rule_math.hpp"
 #include "rule_store.hpp"
 #include "settings.gen.hpp"
@@ -136,38 +137,38 @@ inline std::string describe_block(void* compiled, void*) {
     const auto* patch = static_cast<const DipUpkeepRulePatch*>(compiled);
     if (patch == nullptr) return {};
 
-    // Allow mods to localize the auto-generated effect description, with clean English fallback.
     if (patch->clear) {
-        if (auto loc = try_localise_key("EDG_SET_DIP_UPKEEP_CLEAR_DESC")) return *loc;
-        return "Resets diplomatic relations upkeep rules to normal.";
+        return edg::core::lookup_game_ui_text(edg::core::i18n_key::power_rules_dip_clear_desc,
+                                              "EDG_SET_DIP_UPKEEP_CLEAR_DESC");
     }
 
     if (patch->multiplier_milli.has_value() && *patch->multiplier_milli == 0) {
-        if (auto loc = try_localise_key("EDG_SET_DIP_UPKEEP_WAIVED_DESC")) return *loc;
-        return "Exceeding diplomatic relations limit no longer reduces monthly Diplomatic Power.";
+        return edg::core::lookup_game_ui_text(edg::core::i18n_key::power_rules_dip_waived_desc,
+                                              "EDG_SET_DIP_UPKEEP_WAIVED_DESC");
     }
 
     if (patch->min_monthly_dip.has_value()) {
-        if (auto loc = try_localise_key("EDG_SET_DIP_UPKEEP_FLOOR_DESC")) {
-            // Substitute $VAL$ if the localisation string includes it.
-            const std::size_t pos = loc->find("$VAL$");
-            if (pos != std::string::npos) {
-                loc->replace(pos, 5, std::to_string(*patch->min_monthly_dip));
-            }
-            return *loc;
+        const std::string val_s = std::to_string(*patch->min_monthly_dip);
+        std::string text = edg::core::lookup_game_ui_text(edg::core::i18n_key::power_rules_dip_floor_desc,
+                                                          "EDG_SET_DIP_UPKEEP_FLOOR_DESC");
+        // Preserve backward-compatible $VAL$ substitution for mod .yml overrides.
+        for (std::size_t pos = text.find("$VAL$"); pos != std::string::npos; pos = text.find("$VAL$", pos)) {
+            text.replace(pos, 5, val_s);
+            pos += val_s.size();
         }
-        return "Monthly Diplomatic Power gain will never drop below \xA7Y" +
-               std::to_string(*patch->min_monthly_dip) + "\xA7! due to excess diplomatic relations.";
+        return edg::core::format_i18n_template(text, {{"val", val_s}});
     }
 
     if (patch->max_penalty.has_value() && *patch->max_penalty >= 0) {
-        return "Excess diplomatic relations cost at most \xA7Y" +
-               std::to_string(*patch->max_penalty) + "\xA7! Diplomatic Power per month.";
+        const std::string val_s = std::to_string(*patch->max_penalty);
+        return edg::core::format_game_ui_text(edg::core::i18n_key::power_rules_dip_max_penalty_desc,
+                                              {{"val", val_s}});
     }
 
     if (patch->multiplier_milli.has_value()) {
-        const int pct = (*patch->multiplier_milli) / 10;
-        return "Excess diplomatic relations upkeep penalty scaled to \xA7Y" + std::to_string(pct) + "%\xA7!.";
+        const std::string pct_s = std::to_string((*patch->multiplier_milli) / 10);
+        return edg::core::format_game_ui_text(edg::core::i18n_key::power_rules_dip_scaled_desc,
+                                              {{"pct", pct_s}});
     }
 
     return {};

@@ -130,28 +130,17 @@ inline std::string describe_check_var_expr(void* compiled, void* scope, bool inv
     }
 
     const FormulaEvalResult res = eval_check_var_expr_impl(*trig, scope, true);
-    const bool zh = should_use_zh_game_text();
 
     if (res.ok && res.has_compare_parts) {
         const std::string lhs_s = format_fixed_milli(res.lhs_milli);
         const std::string rhs_s = format_fixed_milli(res.rhs_milli);
         const std::string_view op_s = compare_op_symbol(trig->program.top_compare, invert);
-        if (zh) {
-            return std::string("表达式条件：\xA7Y") + lhs_s + "\xA7! " + std::string(op_s) +
-                   " \xA7Y" + rhs_s + "\xA7!";
-        }
-        return std::string("Expression: \xA7Y") + lhs_s + "\xA7! " + std::string(op_s) +
-               " \xA7Y" + rhs_s + "\xA7!";
+        return format_game_ui_text(i18n_key::script_check_var_expr_cmp,
+                                   {{"lhs", lhs_s}, {"op", op_s}, {"rhs", rhs_s}});
     }
 
-    if (zh) {
-        return invert
-            ? (std::string("不满足条件：\xA7Y") + trig->raw_expr + "\xA7!")
-            : (std::string("满足条件：\xA7Y") + trig->raw_expr + "\xA7!");
-    }
-    return invert
-        ? (std::string("Not: \xA7Y") + trig->raw_expr + "\xA7!")
-        : (std::string("Condition: \xA7Y") + trig->raw_expr + "\xA7!");
+    return format_game_ui_text(invert ? i18n_key::script_check_var_expr_no : i18n_key::script_check_var_expr_yes,
+                               {{"expr", trig->raw_expr}});
 }
 
 inline void destroy_check_var_expr(void* compiled) {

@@ -247,12 +247,8 @@ inline std::string describe_transfer_var(void* compiled, void* scope) {
     const auto val = compute_transfer_result(*eff, scope, dest_scope);
     if (!val.has_value()) return {};
 
-    const bool zh = should_use_zh_game_text();
     const std::string num = format_fixed_milli(*val);
-    if (zh) {
-        return std::string("将变量 \xA7Y") + eff->dest_var + "\xA7! 设为 \xA7Y" + num + "\xA7!";
-    }
-    return std::string("Set variable \xA7Y") + eff->dest_var + "\xA7! to \xA7Y" + num + "\xA7!";
+    return format_game_ui_text(i18n_key::script_var_set, {{"var", eff->dest_var}, {"value", num}});
 }
 
 inline void destroy_transfer_var(void* compiled) {
