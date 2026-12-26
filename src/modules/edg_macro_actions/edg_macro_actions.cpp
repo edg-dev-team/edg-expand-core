@@ -355,7 +355,8 @@ void reload_macro_configs() {
         g_pages.push_back(std::move(cp));
     }
 
-    host.info("edg_macro_actions: loaded {} macro page(s) from {}/", g_pages.size(), subdir);
+    host.info("edg_macro_actions: loaded {} macro page(s) from {}/ across {} enabled mod(s)",
+              g_pages.size(), subdir, g_mod_folders.size());
 }
 
 CompiledPage* find_page(std::string_view page_id) {
@@ -742,6 +743,8 @@ void publish_render_snapshot(bool full_rows) {
     snap->batch_processed = g_batch.processed();
     snap->batch_total = g_batch.total();
     snap->batch_succeeded = g_batch.succeeded();
+    snap->total_loaded_pages = g_pages.size();
+    snap->enabled_mod_count = g_mod_folders.size();
     snap->status_banner = g_last_status_banner;
     snap->version = ++g_snapshot_version;
 

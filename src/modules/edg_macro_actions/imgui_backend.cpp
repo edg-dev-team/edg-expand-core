@@ -55,8 +55,9 @@ MethodHook<ResetFn> g_reset;
 MethodHook<ResetExFn> g_reset_ex;
 
 std::optional<anvil::Host> g_mod_host;
-std::mutex g_hook_mutex;
-std::mutex g_ui_mutex;
+std::recursive_mutex g_hook_mutex;
+std::recursive_mutex g_ui_mutex;
+thread_local bool g_in_wndproc_imgui = false;
 
 // Subclassed game windows (DXVK-safe: installed BEFORE CreateDevice!)
 struct SubclassedWindow {
@@ -261,72 +262,86 @@ LRESULT CALLBACK macro_wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return orig != nullptr ? CallWindowProcW(orig, hwnd, msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
     };
 
-    SharedState& s = shared();
-    if (!s.should_draw_overlay()) {
+    // Never re-enter ImGui during synchronous Win32 callbacks (e.g. ReleaseCapture -> WM_CAPTURECHANGED).
+    if (g_in_wndproc_imgui) {
         return pass();
     }
 
-    // Yield completely when Anvil's own overlay panel or widget is active.
-    if (overlay_has_priority()) {
-        return pass();
-    }
+    try {
+        SharedState& s = shared();
+        if (!s.should_draw_overlay()) {
+            return pass();
+        }
 
-    // Handle Escape / Right-Click disarm for Map Paint Mode & window close
-    if (msg == WM_KEYDOWN && wp == VK_ESCAPE) {
-        if (s.map_paint_armed.load(std::memory_order_acquire)) {
+        // Yield completely when Anvil's own overlay panel or widget is active.
+        if (overlay_has_priority()) {
+            return pass();
+        }
+
+        // Handle Escape / Right-Click disarm for Map Paint Mode & window close
+        if (msg == WM_KEYDOWN && wp == VK_ESCAPE) {
+            if (s.map_paint_armed.load(std::memory_order_acquire)) {
+                s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
+                return 0;
+            }
+            if (s.window_open.load(std::memory_order_acquire) && !s.want_keyboard.load(std::memory_order_acquire)) {
+                s.window_open.store(false, std::memory_order_release);
+                s.want_mouse.store(false, std::memory_order_release);
+                s.want_keyboard.store(false, std::memory_order_release);
+                return 0;
+            }
+        }
+
+        if (msg == WM_RBUTTONDOWN &&
+            s.map_paint_armed.load(std::memory_order_acquire) &&
+            s.right_click_cancel_paint.load(std::memory_order_acquire) &&
+            !s.want_mouse.load(std::memory_order_acquire)) {
             s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
             return 0;
         }
-        if (s.window_open.load(std::memory_order_acquire) && !s.want_keyboard.load(std::memory_order_acquire)) {
-            s.window_open.store(false, std::memory_order_release);
-            s.want_mouse.store(false, std::memory_order_release);
-            s.want_keyboard.store(false, std::memory_order_release);
+
+        bool fed_imgui = false;
+        bool cur_want_mouse = s.want_mouse.load(std::memory_order_acquire);
+        bool cur_want_kbd = s.want_keyboard.load(std::memory_order_acquire);
+
+        {
+            std::lock_guard lock(g_ui_mutex);
+            if (g_imgui_ctx != nullptr && g_win32_hwnd == hwnd) {
+                struct ReentryGuard {
+                    ReentryGuard() noexcept { g_in_wndproc_imgui = true; }
+                    ~ReentryGuard() noexcept { g_in_wndproc_imgui = false; }
+                } guard;
+
+                ImGuiContext* prev = ImGui::GetCurrentContext();
+                ImGui::SetCurrentContext(g_imgui_ctx);
+                ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp);
+                const ImGuiIO& io = ImGui::GetIO();
+                cur_want_mouse = io.WantCaptureMouse;
+                cur_want_kbd = io.WantCaptureKeyboard || io.WantTextInput;
+                s.want_mouse.store(cur_want_mouse, std::memory_order_release);
+                s.want_keyboard.store(cur_want_kbd, std::memory_order_release);
+                ImGui::SetCurrentContext(prev);
+                fed_imgui = true;
+            }
+        }
+
+        if (!fed_imgui) return pass();
+
+        // Never swallow button-up or key-up so EU4 never gets stuck holding a button or key.
+        if (is_mouse_up_msg(msg) || msg == WM_KEYUP || msg == WM_SYSKEYUP) {
+            return pass();
+        }
+
+        if (cur_want_mouse) {
+            if (is_mouse_down_msg(msg) || msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL || msg == WM_MOUSEMOVE) {
+                return 0;
+            }
+        }
+        if (cur_want_kbd && is_key_down_msg(msg)) {
             return 0;
         }
-    }
-
-    if (msg == WM_RBUTTONDOWN &&
-        s.map_paint_armed.load(std::memory_order_acquire) &&
-        s.right_click_cancel_paint.load(std::memory_order_acquire) &&
-        !s.want_mouse.load(std::memory_order_acquire)) {
-        s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
-        return 0;
-    }
-
-    bool fed_imgui = false;
-    bool cur_want_mouse = s.want_mouse.load(std::memory_order_acquire);
-    bool cur_want_kbd = s.want_keyboard.load(std::memory_order_acquire);
-
-    {
-        std::lock_guard lock(g_ui_mutex);
-        if (g_imgui_ctx != nullptr && g_win32_hwnd == hwnd) {
-            ImGuiContext* prev = ImGui::GetCurrentContext();
-            ImGui::SetCurrentContext(g_imgui_ctx);
-            ImGui_ImplWin32_WndProcHandler(hwnd, msg, wp, lp);
-            const ImGuiIO& io = ImGui::GetIO();
-            cur_want_mouse = io.WantCaptureMouse;
-            cur_want_kbd = io.WantCaptureKeyboard || io.WantTextInput;
-            s.want_mouse.store(cur_want_mouse, std::memory_order_release);
-            s.want_keyboard.store(cur_want_kbd, std::memory_order_release);
-            ImGui::SetCurrentContext(prev);
-            fed_imgui = true;
-        }
-    }
-
-    if (!fed_imgui) return pass();
-
-    // Never swallow button-up or key-up so EU4 never gets stuck holding a button or key.
-    if (is_mouse_up_msg(msg) || msg == WM_KEYUP || msg == WM_SYSKEYUP) {
-        return pass();
-    }
-
-    if (cur_want_mouse) {
-        if (is_mouse_down_msg(msg) || msg == WM_MOUSEWHEEL || msg == WM_MOUSEHWHEEL || msg == WM_MOUSEMOVE) {
-            return 0;
-        }
-    }
-    if (cur_want_kbd && is_key_down_msg(msg)) {
-        return 0;
+    } catch (...) {
+        // Never allow any C++ exception to cross a Win32 CALLBACK boundary.
     }
 
     return pass();

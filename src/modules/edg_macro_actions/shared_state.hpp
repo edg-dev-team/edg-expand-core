@@ -80,6 +80,8 @@ struct RenderSnapshot {
     std::string player_tag;
     std::string selected_page_id;
     std::string selected_tier_id;
+    std::size_t total_loaded_pages = 0;
+    std::size_t enabled_mod_count = 0;
     std::vector<UiPageMeta> active_pages;
     edg_macro::PageSnapshot active_page_data;
 

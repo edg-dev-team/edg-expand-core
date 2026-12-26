@@ -677,8 +677,17 @@ void draw_macro_ui() {
     if (ImGui::Begin(win_title, &open, ImGuiWindowFlags_NoCollapse)) {
         // Top action strip: page tabs + reload/refresh
         if (snap->active_pages.empty()) {
-            ImGui::TextWrapped("%s", zh ? "当前国家没有可用的省份宏页面（需要满足 edg_macro_actions/*.txt 中对应页面的国家条件）。"
-                                        : "No active province macro pages for your current country (country_potential not met in edg_macro_actions/*.txt).");
+            if (snap->total_loaded_pages == 0) {
+                ImGui::TextWrapped(
+                    zh ? "未在已启用的 %zu 个 Mod 中找到 edg_macro_actions/*.txt 配置文件。\n请确认已在 Paradox 启动器播放集中启用 EDG Expand（或其他包含宏配置的 Mod）。"
+                       : "No edg_macro_actions/*.txt macro configs found across %zu enabled mod(s).\nMake sure EDG Expand (or another mod with macro configs) is enabled in your playset.",
+                    snap->enabled_mod_count);
+            } else {
+                ImGui::TextWrapped(
+                    zh ? "当前国家 [%s] 暂不满足已加载的 %zu 个省份宏页面的国家准入条件（country_potential）。"
+                       : "Current country [%s] does not meet country_potential for any of the %zu loaded macro page(s).",
+                    snap->player_tag.c_str(), snap->total_loaded_pages);
+            }
             if (ImGui::Button(zh ? "重载外部配置" : "Reload Configs")) {
                 s.push_intent(UiIntent{UiIntentKind::ReloadConfigs, {}, {}, {}, 0, {}});
             }
