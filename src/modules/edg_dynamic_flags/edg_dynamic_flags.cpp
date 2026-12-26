@@ -669,6 +669,7 @@ void ensure_triggers_compiled() {
         const AnvilResult r =
             g_triggers->compile(g_host.self(), defs[i].text.c_str(), defs[i].source_label.c_str(), &compiled);
         if (r == ANVIL_OK && compiled != nullptr) {
+            (void)edg::core::post_read_compiled_trigger_seh(compiled);
             g_compiled_triggers[i] = compiled;
             ++ok_count;
         } else {
@@ -703,7 +704,6 @@ void evaluate_country_tag(std::int32_t tag_index, const char tag_ascii[4]) {
     scope.size = sizeof(scope);
     scope.province = 0;
     std::memcpy(scope.country, tag_ascii, 4);
-    std::memcpy(scope.root, tag_ascii, 4);
 
     const IndexedRule* matched = nullptr;
     std::uint32_t matched_idx = 0xFFFFFFFFu;

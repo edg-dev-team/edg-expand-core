@@ -68,6 +68,7 @@ using detail::UiTooltipData;
 
 // ---- Services & handles -----------------------------------------------------
 
+anvil::Host g_host{};
 const AnvilGameService* g_game = nullptr;
 const AnvilGameWorldService* g_world = nullptr;
 const AnvilMapModesService* g_map = nullptr;
@@ -193,17 +194,22 @@ AnvilScriptTrigger* compile_trigger_safe(const std::string& text, const std::str
         if (c < 0x20 || c > 0x7E) c = '?';
     }
     AnvilScriptTrigger* out = nullptr;
-    const AnvilResult r = g_triggers->compile(anvil::Host{}.self(), text.c_str(), clean_src.c_str(), &out);
-    if (r != ANVIL_OK) {
-        anvil::Host{}.warn("edg_macro_actions: trigger compile failed ({}): err {}", clean_src, static_cast<int>(r));
+    const AnvilResult r = g_triggers->compile(g_host.self(), text.c_str(), clean_src.c_str(), &out);
+    if (r != ANVIL_OK || out == nullptr) {
+        g_host.warn("edg_macro_actions: trigger compile failed ({}): err {}", clean_src, static_cast<int>(r));
         return nullptr;
+    }
+    const std::uint32_t resolved_nodes = post_read_compiled_trigger_seh(out);
+    if (detail::shared().debug_log.load(std::memory_order_relaxed)) {
+        g_host.info("edg_macro_actions: compiled trigger '{}' (PostRead visited {} child node(s))",
+                    clean_src, resolved_nodes);
     }
     return out;
 }
 
 void release_trigger_safe(AnvilScriptTrigger*& t) noexcept {
     if (t != nullptr && g_triggers != nullptr) {
-        g_triggers->release(anvil::Host{}.self(), t);
+        g_triggers->release(g_host.self(), t);
     }
     t = nullptr;
 }
@@ -214,9 +220,11 @@ bool eval_country_trigger(const AnvilScriptTrigger* trig, const AnvilGameTag& ta
     AnvilScriptTriggerScope sc{};
     sc.size = sizeof(sc);
     std::memcpy(sc.country, tag.text, 3);
-    std::memcpy(sc.root, tag.text, 3);
+    // Leave sc.root empty so anvil-script constructs a direct root country scope
+    // (THIS == ROOT == country) per script-triggers-v1 section 4.
     std::uint32_t out = 0;
-    return g_triggers->evaluate(anvil::Host{}.self(), trig, &sc, &out) == ANVIL_OK && out != 0;
+    const AnvilResult r = g_triggers->evaluate(g_host.self(), trig, &sc, &out);
+    return r == ANVIL_OK && out != 0;
 }
 
 bool eval_province_trigger(const AnvilScriptTrigger* trig, std::int32_t pid, const AnvilGameTag& root) noexcept {
@@ -227,7 +235,7 @@ bool eval_province_trigger(const AnvilScriptTrigger* trig, std::int32_t pid, con
     sc.province = pid;
     if (valid_tag(root)) std::memcpy(sc.root, root.text, 3);
     std::uint32_t out = 0;
-    return g_triggers->evaluate(anvil::Host{}.self(), trig, &sc, &out) == ANVIL_OK && out != 0;
+    return g_triggers->evaluate(g_host.self(), trig, &sc, &out) == ANVIL_OK && out != 0;
 }
 
 std::string default_column_header(const MacroColumnSpec& col) {
@@ -1260,6 +1268,7 @@ void on_plugins_loaded(anvil::Host& host) {
 bool init(edg::core::ModuleContext& ctx) {
     auto mod = ctx.open_module("edg_macro_actions");
     if (!mod) return false;
+    g_host = *mod;
 
     SharedState& s = detail::shared();
     s.ui_scale.store(static_cast<float>(cfg::macro_actions_ui_scale.get()), std::memory_order_release);

@@ -561,4 +561,66 @@ inline std::optional<std::int32_t> read_country_gov_power_raw(std::uintptr_t cou
     return raw;
 }
 
+// --- Post-boot CTrigger::PostRead (vtable[13]) resolution helper ---
+//
+// EU4 1.37.5's CTriggerManager::PostReadAllTriggers (0xB89690) walks every CTrigger
+// constructed during boot and calls vtable[13] (+0x68, PostRead) to resolve database
+// pointers (e.g. CHasReformTrigger::PostRead at 0xD10AA0 fills [this+0x88] with the
+// CGovernmentReform* pointer; until then it stays nullptr and silently evaluates false).
+// Triggers compiled dynamically via anvil-script.triggers after ANVIL_GAME_EVENT_READY
+// only invoke CRootTrigger::slot[13] (0xB98A50), which never recurses into children.
+//
+// Pure POD SEH leaf function: iteratively traverses CTrigger's universal base child
+// array ([node + 0x08] / [node + 0x14], verified in CTrigger::ctor 0xB89710) starting
+// from compiled_root's direct children and invokes vtable[13](node) on each descendant.
+inline std::uint32_t post_read_compiled_trigger_seh(void* compiled_root) noexcept {
+    if (compiled_root == nullptr) return 0;
+    if (reinterpret_cast<std::uintptr_t>(compiled_root) < 0x10000) return 0;
+
+    void* stack[256]{};
+    std::size_t sp = 0;
+    std::uint32_t visited = 0;
+
+    __try {
+        const auto* root_bytes = reinterpret_cast<const std::uint8_t*>(compiled_root);
+        std::uintptr_t rvec = 0;
+        std::int32_t rcnt = 0;
+        std::memcpy(&rvec, root_bytes + 0x08, sizeof(rvec));
+        std::memcpy(&rcnt, root_bytes + 0x14, sizeof(rcnt));
+        if (rvec >= 0x10000 && rcnt > 0 && rcnt <= 1024) {
+            const auto* arr = reinterpret_cast<void* const*>(rvec);
+            for (std::int32_t i = rcnt - 1; i >= 0 && sp < 256; --i) {
+                if (arr[i] != nullptr) stack[sp++] = arr[i];
+            }
+        }
+
+        using PostReadFn = bool (*)(void*);
+        while (sp > 0 && visited < 2048) {
+            void* node = stack[--sp];
+            if (reinterpret_cast<std::uintptr_t>(node) < 0x10000) continue;
+            ++visited;
+
+            void** vt = *reinterpret_cast<void***>(node);
+            if (vt != nullptr && vt[13] != nullptr) {
+                (void)reinterpret_cast<PostReadFn>(vt[13])(node);
+            }
+
+            const auto* nbytes = reinterpret_cast<const std::uint8_t*>(node);
+            std::uintptr_t cvec = 0;
+            std::int32_t ccnt = 0;
+            std::memcpy(&cvec, nbytes + 0x08, sizeof(cvec));
+            std::memcpy(&ccnt, nbytes + 0x14, sizeof(ccnt));
+            if (cvec >= 0x10000 && ccnt > 0 && ccnt <= 1024) {
+                const auto* carr = reinterpret_cast<void* const*>(cvec);
+                for (std::int32_t i = ccnt - 1; i >= 0 && sp < 256; --i) {
+                    if (carr[i] != nullptr) stack[sp++] = carr[i];
+                }
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        // Safely swallow any unexpected memory layout fault.
+    }
+    return visited;
+}
+
 }  // namespace edg::core

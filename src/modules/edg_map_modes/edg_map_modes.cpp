@@ -16,6 +16,7 @@
 #include <anvil/anvil_script.h>
 
 #include "common.hpp"
+#include "core/game_bridge.hpp"
 #include "core/localisation.hpp"
 #include "dev_clicks_reader.hpp"
 #include "settings.gen.hpp"
@@ -156,10 +157,11 @@ AnvilScriptTrigger* compile_trigger(const std::string& text, const std::string& 
     if (g_triggers == nullptr || !g_game_ready) return nullptr;
     AnvilScriptTrigger* out = nullptr;
     const AnvilResult r = g_triggers->compile(anvil::Host{}.self(), text.c_str(), source.c_str(), &out);
-    if (r != ANVIL_OK) {
+    if (r != ANVIL_OK || out == nullptr) {
         anvil::Host{}.warn("trigger compile failed ({}): error {}", source, static_cast<int>(r));
         return nullptr;
     }
+    (void)edg::core::post_read_compiled_trigger_seh(out);
     return out;
 }
 
