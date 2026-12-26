@@ -3,6 +3,7 @@
 // Thread-safe shared snapshot and intent queue between the EU4 main thread
 // (world/trigger/command execution) and the D3D9 render thread (Dear ImGui).
 
+#include "core/image_codec.hpp"
 #include "modules/edg_macro_actions/dsl_parser.hpp"
 #include "modules/edg_macro_actions/table_model.hpp"
 
@@ -116,6 +117,13 @@ enum class UiIntentKind : std::uint8_t {
     RequestTooltip = 10,
     ReloadConfigs = 11,
     ForceRefresh = 12,
+    RequestIcon = 13,
+};
+
+struct DecodedIconAsset {
+    edg::core::ImageRgba image;
+    std::int32_t num_frames = 1;
+    bool found = false;
 };
 
 struct UiIntent {
@@ -160,6 +168,10 @@ struct SharedState {
     std::mutex tooltip_mutex;
     UiTooltipData tooltip;
 
+    // Main-thread decoded EU4 icon assets (lowercase icon name -> RGBA pixels)
+    std::mutex icon_mutex;
+    std::unordered_map<std::string, DecodedIconAsset> decoded_icons;
+
     // Render thread -> Main thread intent queue
     std::mutex intent_mutex;
     std::deque<UiIntent> intents;
@@ -200,6 +212,29 @@ struct SharedState {
     void store_tooltip(UiTooltipData next) {
         std::lock_guard lock(tooltip_mutex);
         tooltip = std::move(next);
+    }
+
+    bool has_decoded_icon(const std::string& lower_name) {
+        std::lock_guard lock(icon_mutex);
+        return decoded_icons.find(lower_name) != decoded_icons.end();
+    }
+
+    void store_decoded_icon(std::string lower_name, DecodedIconAsset asset) {
+        std::lock_guard lock(icon_mutex);
+        decoded_icons[std::move(lower_name)] = std::move(asset);
+    }
+
+    bool try_get_decoded_icon(const std::string& lower_name, DecodedIconAsset& out) {
+        std::lock_guard lock(icon_mutex);
+        const auto it = decoded_icons.find(lower_name);
+        if (it == decoded_icons.end()) return false;
+        out = it->second;
+        return true;
+    }
+
+    void clear_decoded_icons() {
+        std::lock_guard lock(icon_mutex);
+        decoded_icons.clear();
     }
 
     bool should_draw_overlay() const noexcept {

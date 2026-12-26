@@ -121,6 +121,142 @@ std::string g_last_status_banner;
 // Localisation cache (cleared on session change / reload)
 std::unordered_map<std::string, std::string> g_loc_utf8_cache;
 
+// Lazily-built EU4 interface/*.gfx sprite index (main thread only, PhysFS VFS)
+bool g_gfx_index_loaded = false;
+std::unordered_map<std::string, GfxSpriteEntry> g_gfx_sprites;
+
+bool physfs_read_file_bytes(const char* vfs_path, std::vector<std::uint8_t>& out) {
+    out.clear();
+    if (vfs_path == nullptr || *vfs_path == '\0') return false;
+    auto open_read = g_host.function(sym::physfs_open_read);
+    auto file_len = g_host.function(sym::physfs_file_length);
+    auto read_bytes = g_host.function(sym::physfs_read_bytes);
+    auto close_fn = g_host.function(sym::physfs_close);
+    if (!open_read || !file_len || !read_bytes || !close_fn) return false;
+
+    void* fh = open_read(vfs_path);
+    if (fh == nullptr) return false;
+
+    const std::int64_t len = file_len(fh);
+    if (len <= 0 || len > 16 * 1024 * 1024) {
+        close_fn(fh);
+        return false;
+    }
+    out.resize(static_cast<std::size_t>(len));
+    const std::int64_t got = read_bytes(fh, out.data(), static_cast<std::uint64_t>(len));
+    close_fn(fh);
+    if (got != len) {
+        out.clear();
+        return false;
+    }
+    return true;
+}
+
+void scan_gfx_dir_physfs(const std::string& dir, int depth) {
+    auto enum_fn = g_host.function(sym::physfs_enumerate_files);
+    auto free_fn = g_host.function(sym::physfs_free_list);
+    if (!enum_fn || !free_fn) return;
+
+    char** list = enum_fn(dir.c_str());
+    if (list == nullptr) return;
+
+    std::vector<std::string> gfx_files;
+    std::vector<std::string> subdirs;
+    for (char** p = list; *p != nullptr; ++p) {
+        const std::string name(*p);
+        if (name.empty()) continue;
+        const std::string low = ascii_lower(name);
+        if (low.size() >= 4 && low.ends_with(".gfx")) {
+            gfx_files.push_back(name);
+        } else if (depth == 0 && low != "assets" && name.find('.') == std::string::npos) {
+            subdirs.push_back(name);
+        }
+    }
+    free_fn(list);
+
+    std::sort(gfx_files.begin(), gfx_files.end(), [](const std::string& a, const std::string& b) {
+        return ascii_lower(a) < ascii_lower(b);
+    });
+
+    std::vector<std::uint8_t> bytes;
+    for (const auto& f : gfx_files) {
+        const std::string full = dir + "/" + f;
+        if (physfs_read_file_bytes(full.c_str(), bytes) && !bytes.empty()) {
+            const std::string_view sv(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+            parse_gfx_sprites(sv, g_gfx_sprites);
+        }
+    }
+
+    if (depth == 0) {
+        std::sort(subdirs.begin(), subdirs.end(), [](const std::string& a, const std::string& b) {
+            return ascii_lower(a) < ascii_lower(b);
+        });
+        for (const auto& sd : subdirs) {
+            scan_gfx_dir_physfs(dir + "/" + sd, depth + 1);
+        }
+    }
+}
+
+void ensure_gfx_sprite_index_loaded() {
+    if (g_gfx_index_loaded || !g_game_ready) return;
+    g_gfx_index_loaded = true;
+    g_gfx_sprites.clear();
+    scan_gfx_dir_physfs("interface", 0);
+    if (detail::shared().debug_log.load(std::memory_order_relaxed)) {
+        g_host.info("edg_macro_actions: indexed {} interface/*.gfx sprite definitions for inline icons",
+                    g_gfx_sprites.size());
+    }
+}
+
+bool read_texture_with_ext_fallback(const std::string& vfs_path, std::vector<std::uint8_t>& out) {
+    if (physfs_read_file_bytes(vfs_path.c_str(), out)) return true;
+    // EU4's texticons.gfx often specifies legacy ".tga" paths whose shipped file is ".dds" (and vice versa).
+    if (vfs_path.size() > 4) {
+        const std::string low_ext = ascii_lower(std::string_view(vfs_path).substr(vfs_path.size() - 4));
+        if (low_ext == ".tga") {
+            const std::string alt = vfs_path.substr(0, vfs_path.size() - 4) + ".dds";
+            if (physfs_read_file_bytes(alt.c_str(), out)) return true;
+        } else if (low_ext == ".dds") {
+            const std::string alt = vfs_path.substr(0, vfs_path.size() - 4) + ".tga";
+            if (physfs_read_file_bytes(alt.c_str(), out)) return true;
+        }
+    }
+    return false;
+}
+
+void ensure_icon_decoded_main_thread(std::string_view icon_name) {
+    if (icon_name.empty()) return;
+    const std::string key = ascii_lower(icon_name);
+    SharedState& s = detail::shared();
+    if (s.has_decoded_icon(key)) return;
+
+    ensure_gfx_sprite_index_loaded();
+    detail::DecodedIconAsset asset{};
+
+    if (const GfxSpriteEntry* sp = resolve_eu4_text_icon_sprite(g_gfx_sprites, key)) {
+        std::vector<std::uint8_t> bytes;
+        if (read_texture_with_ext_fallback(sp->texture_path, bytes)) {
+            std::string dec_err;
+            if (decode_image(bytes.data(), bytes.size(), asset.image, dec_err) && asset.image.valid()) {
+                asset.num_frames = std::max<std::int32_t>(1, sp->num_frames);
+                asset.found = true;
+            }
+        }
+    }
+
+    s.store_decoded_icon(key, std::move(asset));
+}
+
+void predecode_rich_text_icons(std::string_view utf8_text) {
+    if (utf8_text.empty()) return;
+    const auto tokens = parse_eu4_rich_text(utf8_text);
+    for (const auto& tok : tokens) {
+        if (tok.is_icon) {
+            ensure_icon_decoded_main_thread(tok.text);
+        }
+    }
+}
+
 // ---- Helpers ----------------------------------------------------------------
 
 bool is_zh_ui() noexcept {
@@ -1109,10 +1245,17 @@ void handle_intent(const UiIntent& intent) {
                     tip.title = decode_game_utf8(raw_title);
                     tip.trigger_text = decode_game_utf8(raw_trig);
                     tip.effect_text = decode_game_utf8(raw_eff);
+                    predecode_rich_text_icons(tip.title);
+                    predecode_rich_text_icons(tip.trigger_text);
+                    predecode_rich_text_icons(tip.effect_text);
                     tip.ready = true;
                 }
             }
             s.store_tooltip(std::move(tip));
+            break;
+        }
+        case UiIntentKind::RequestIcon: {
+            ensure_icon_decoded_main_thread(intent.action_id);
             break;
         }
         case UiIntentKind::ReloadConfigs: {

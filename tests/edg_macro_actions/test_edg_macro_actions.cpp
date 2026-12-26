@@ -55,14 +55,76 @@ void test_eu4dll_codec() {
     std::string raw_escaped = encode_eu4dll_char(0x5C0F) + encode_eu4dll_char(0x4E2D) + encode_eu4dll_char(0x56FD);
     assert(decode_game_text_to_utf8(raw_escaped, false) == "小中国");
 
-    // 4. Color code parsing (both UTF-8 § and single-byte \xA7) + £adm£ icon normalization
+    // 4. Rich text parsing: color codes (UTF-8 § and raw \xA7) + closed £name£ & open £name icons
     const std::string colored = "Cost: \xA7R-10\xA7! \xC2\xA3" "adm\xC2\xA3 -> \xC2\xA7G+1 Tax\xC2\xA7!";
-    const auto spans = parse_eu4_colored_text(colored);
-    assert(spans.size() == 4);
-    assert(spans[0].text == "Cost: " && spans[0].is_default);
-    assert(spans[1].text == "-10" && !spans[1].is_default && spans[1].rgb == 0xEE645Cu);
-    assert(spans[2].text == " [ADM] -> " && spans[2].is_default);
-    assert(spans[3].text == "+1 Tax" && !spans[3].is_default && spans[3].rgb == 0x52D17Au);
+    const auto rich = parse_eu4_rich_text(colored);
+    assert(rich.size() == 6);
+    assert(!rich[0].is_icon && rich[0].text == "Cost: " && rich[0].is_default);
+    assert(!rich[1].is_icon && rich[1].text == "-10" && !rich[1].is_default && rich[1].rgb == 0xEE645Cu);
+    assert(!rich[2].is_icon && rich[2].text == " " && rich[2].is_default);
+    assert(rich[3].is_icon && rich[3].text == "adm");
+    assert(!rich[4].is_icon && rich[4].text == " -> " && rich[4].is_default);
+    assert(!rich[5].is_icon && rich[5].text == "+1 Tax" && !rich[5].is_default && rich[5].rgb == 0x52D17Au);
+
+    // 5. Real EU4 CTrigger::GetDesc output: open £yes / £no (space-terminated) + closed £icon_manpower_in_text£
+    const std::string trig_desc =
+        "\xC2\xA3yes \xE6\xB3\xA2\xE5\xB8\x8C\xE7\xB1\xB3\xE4\xBA\x9A:\n"
+        "\xC2\xA3no \xE5\x9F\xBA\xE7\xA1\x80\xE4\xBA\xBA\xE5\x8A\x9B\xE8\x87\xB3\xE5\xB0\x91\xE4\xB8\xBA\xC2\xA7Y2\xC2\xA7!\xC2\xA3icon_manpower_in_text\xC2\xA3";
+    const auto t_toks = parse_eu4_rich_text(trig_desc);
+    assert(t_toks.size() == 6);
+    assert(t_toks[0].is_icon && t_toks[0].text == "yes");
+    assert(!t_toks[1].is_icon && t_toks[1].text == " \xE6\xB3\xA2\xE5\xB8\x8C\xE7\xB1\xB3\xE4\xBA\x9A:\n");
+    assert(t_toks[2].is_icon && t_toks[2].text == "no");
+    assert(!t_toks[3].is_icon && t_toks[3].text == " \xE5\x9F\xBA\xE7\xA1\x80\xE4\xBA\xBA\xE5\x8A\x9B\xE8\x87\xB3\xE5\xB0\x91\xE4\xB8\xBA");
+    assert(!t_toks[4].is_icon && t_toks[4].text == "2" && t_toks[4].rgb == 0xF2C94Cu);
+    assert(t_toks[5].is_icon && t_toks[5].text == "icon_manpower_in_text");
+
+    // 6. Long mod icon name (>24 chars), raw single-byte 0xA3, and literal £50 preserved
+    const std::string mixed_icons = "Pay \xC2\xA3" "50 for \xA3icon_EDG_icon_hre_emperor\xA3!";
+    const auto m_toks = parse_eu4_rich_text(mixed_icons);
+    assert(m_toks.size() == 3);
+    assert(!m_toks[0].is_icon && m_toks[0].text == "Pay \xC2\xA3" "50 for ");
+    assert(m_toks[1].is_icon && m_toks[1].text == "icon_EDG_icon_hre_emperor");
+    assert(!m_toks[2].is_icon && m_toks[2].text == "!");
+
+    // 7. .gfx sprite parser & EU4 text-icon resolution priority (GFX_text_ -> GFX_ -> raw)
+    const std::string sample_gfx = R"(
+        spriteTypes = {
+            # Comment line
+            spriteType = {
+                name = "GFX_text_yes"
+                texturefile = "gfx/interface/icon_trigger_yes.dds"
+            }
+            spriteType = {
+                name = "GFX_text_icon_manpower_in_text"
+                texturefile = "gfx//interface\\icon_manpower_in_text.tga"
+                animation = {
+                    animationmaskfile = "gfx/interface/mask.tga"
+                }
+                noOfFrames = 2
+            }
+            textSpriteType = {
+                name = "GFX_icon_sailors"
+                texturefile = "./gfx/interface/icon_sailors.tga"
+            }
+        }
+    )";
+    std::unordered_map<std::string, GfxSpriteEntry> sprites;
+    parse_gfx_sprites(sample_gfx, sprites);
+    const GfxSpriteEntry* s_yes = resolve_eu4_text_icon_sprite(sprites, "YES");
+    assert(s_yes != nullptr && s_yes->texture_path == "gfx/interface/icon_trigger_yes.dds" && s_yes->num_frames == 1);
+    const GfxSpriteEntry* s_mp = resolve_eu4_text_icon_sprite(sprites, "icon_manpower_in_text");
+    assert(s_mp != nullptr && s_mp->texture_path == "gfx/interface/icon_manpower_in_text.tga" && s_mp->num_frames == 2);
+    const GfxSpriteEntry* s_sail = resolve_eu4_text_icon_sprite(sprites, "icon_sailors");
+    assert(s_sail != nullptr && s_sail->texture_path == "gfx/interface/icon_sailors.tga");
+    assert(resolve_eu4_text_icon_sprite(sprites, "does_not_exist") == nullptr);
+
+    // 8. Fallback icon labels
+    std::uint32_t fb_rgb = 0;
+    bool has_col = false;
+    assert(fallback_eu4_icon_label("yes", true, fb_rgb, has_col) == "\xE2\x88\x9A" && has_col && fb_rgb == 0x52D17Au);
+    assert(fallback_eu4_icon_label("icon_manpower_in_text", false, fb_rgb, has_col) == "[MP]");
+    assert(fallback_eu4_icon_label("icon_custom_foo_in_text", false, fb_rgb, has_col) == "[custom_foo]");
 }
 
 void test_dsl_parser() {

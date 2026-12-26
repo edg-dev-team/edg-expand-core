@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace edg::core {
@@ -284,17 +285,44 @@ inline std::uint32_t eu4_colour_code_rgb(char code, bool& is_reset) noexcept {
     }
 }
 
-// Parses UTF-8 (or raw \xA7) EU4 text with colour codes into colored spans.
-// Preserves '\n' inside spans so callers can wrap or split by line.
-inline std::vector<ColoredSpan> parse_eu4_colored_text(std::string_view text) {
-    std::vector<ColoredSpan> out;
+struct RichTextToken {
+    bool is_icon = false;
+    // When is_icon == false: UTF-8 text (may contain '\n').
+    // When is_icon == true:  raw EU4 icon token name (e.g. "yes", "adm", "icon_manpower_in_text").
+    std::string text;
+    std::uint32_t rgb = kDefaultTextRgb;
+    bool is_default = true;
+};
+
+inline bool is_icon_ident_start(char c) noexcept {
+    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || c == '_';
+}
+
+inline bool is_icon_ident_char(char c) noexcept {
+    return is_icon_ident_start(c) || (c >= '0' && c <= '9');
+}
+
+inline std::size_t pound_marker_len(std::string_view text, std::size_t pos) noexcept {
+    if (pos >= text.size()) return 0;
+    const auto b = static_cast<std::uint8_t>(text[pos]);
+    if (b == 0xC2u && pos + 1 < text.size() && static_cast<std::uint8_t>(text[pos + 1]) == 0xA3u) return 2;
+    if (b == 0xA3u) return 1;
+    return 0;
+}
+
+// Parses UTF-8 (or raw \xA7 / \xA3) EU4 rich text into color spans and inline icon tokens.
+// Supports BOTH EU4 inline icon forms:
+//   - Closed: £<name>£  (e.g. £icon_manpower_in_text£, £adm£)
+//   - Open:   £<name>   (e.g. EU4 CTrigger::GetDesc's "£yes " / "£no ", terminated by any non-[A-Za-z0-9_])
+inline std::vector<RichTextToken> parse_eu4_rich_text(std::string_view text) {
+    std::vector<RichTextToken> out;
     std::uint32_t cur_rgb = kDefaultTextRgb;
     bool cur_default = true;
     std::string buf;
 
     auto flush = [&]() {
         if (!buf.empty()) {
-            out.push_back(ColoredSpan{std::move(buf), cur_rgb, cur_default});
+            out.push_back(RichTextToken{false, std::move(buf), cur_rgb, cur_default});
             buf.clear();
         }
     };
@@ -321,23 +349,19 @@ inline std::vector<ColoredSpan> parse_eu4_colored_text(std::string_view text) {
             i += 2;
             continue;
         }
-        // Strip EU4 inline icon tokens like £adm£ -> [ADM] / readable ASCII tag so no raw £ noise shows
-        if (b == 0xC2u && i + 1 < text.size() && static_cast<std::uint8_t>(text[i + 1]) == 0xA3u) {
-            const std::size_t close = text.find("\xC2\xA3", i + 2);
-            if (close != std::string_view::npos && close > i + 2 && (close - (i + 2)) <= 24) {
-                const std::string_view icon = text.substr(i + 2, close - (i + 2));
-                if (icon == "adm") buf += "[ADM]";
-                else if (icon == "dip") buf += "[DIP]";
-                else if (icon == "mil") buf += "[MIL]";
-                else if (icon == "icon_gold" || icon == "gold") buf += "¤";
-                else if (icon == "yes") buf += "[v]";
-                else if (icon == "no") buf += "[x]";
-                else {
-                    buf.push_back('[');
-                    buf.append(icon);
-                    buf.push_back(']');
+        // EU4 inline icon token: £<ident>[£] (both UTF-8 0xC2 0xA3 and raw single-byte 0xA3)
+        if (const std::size_t open_len = pound_marker_len(text, i); open_len > 0) {
+            const std::size_t start = i + open_len;
+            if (start < text.size() && is_icon_ident_start(text[start])) {
+                std::size_t end = start + 1;
+                while (end < text.size() && (end - start) < 64u && is_icon_ident_char(text[end])) {
+                    ++end;
                 }
-                i = close + 2;
+                const std::string_view icon = text.substr(start, end - start);
+                const std::size_t close_len = pound_marker_len(text, end);
+                flush();
+                out.push_back(RichTextToken{true, std::string(icon), cur_rgb, cur_default});
+                i = end + close_len;
                 continue;
             }
         }
@@ -346,6 +370,313 @@ inline std::vector<ColoredSpan> parse_eu4_colored_text(std::string_view text) {
     }
     flush();
     return out;
+}
+
+// Human-readable colored fallback when an inline EU4 icon texture is unavailable.
+inline std::string fallback_eu4_icon_label(std::string_view icon_name, bool chinese_ui,
+                                           std::uint32_t& out_rgb, bool& out_has_color) {
+    out_rgb = kDefaultTextRgb;
+    out_has_color = false;
+
+    std::string low;
+    low.reserve(icon_name.size());
+    for (char c : icon_name) {
+        low.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c);
+    }
+
+    if (low == "yes") {
+        out_rgb = 0x52D17Au;
+        out_has_color = true;
+        return "\xE2\x88\x9A";  // √ (supported by all Latin/CJK fonts)
+    }
+    if (low == "no") {
+        out_rgb = 0xEE645Cu;
+        out_has_color = true;
+        return "\xC3\x97";  // ×
+    }
+    if (low == "adm") {
+        out_rgb = 0xF2C94Cu;
+        out_has_color = true;
+        return chinese_ui ? "[\xE8\xA1\x8C\xE6\x94\xBF]" : "[ADM]";
+    }
+    if (low == "dip") {
+        out_rgb = 0x62B0F5u;
+        out_has_color = true;
+        return chinese_ui ? "[\xE5\xA4\x96\xE4\xBA\xA4]" : "[DIP]";
+    }
+    if (low == "mil") {
+        out_rgb = 0xEE645Cu;
+        out_has_color = true;
+        return chinese_ui ? "[\xE5\x86\x9B\xE4\xBA\x8B]" : "[MIL]";
+    }
+    if (low == "icon_manpower" || low == "icon_manpower_in_text" || low == "manpower") {
+        return chinese_ui ? "[\xE4\xBA\xBA\xE5\x8A\x9B]" : "[MP]";
+    }
+    if (low == "icon_production_in_text" || low == "production") {
+        return chinese_ui ? "[\xE7\x94\x9F\xE4\xBA\xA7]" : "[Prod]";
+    }
+    if (low == "icon_development_in_text" || low == "development") {
+        return chinese_ui ? "[\xE5\x8F\x91\xE5\xB1\x95]" : "[Dev]";
+    }
+    if (low == "icon_tax" || low == "tax") {
+        return chinese_ui ? "[\xE7\xA8\x8E\xE6\x94\xB6]" : "[Tax]";
+    }
+    if (low == "icon_gold" || low == "gold" || low == "ducats") {
+        out_rgb = 0xF2C94Cu;
+        out_has_color = true;
+        return chinese_ui ? "[\xE9\x87\x91\xE5\xB8\x81]" : "[Gold]";
+    }
+    if (low == "stability") {
+        return chinese_ui ? "[\xE7\xA8\xB3\xE5\xAE\x9A]" : "[Stab]";
+    }
+    if (low == "prestige") {
+        return chinese_ui ? "[\xE5\xA8\x81\xE6\x9C\x9B]" : "[Prest]";
+    }
+
+    std::string_view clean = icon_name;
+    if (clean.size() > 5 && (clean.substr(0, 5) == "icon_" || clean.substr(0, 5) == "ICON_")) {
+        clean.remove_prefix(5);
+    }
+    if (clean.size() > 8 && clean.substr(clean.size() - 8) == "_in_text") {
+        clean.remove_suffix(8);
+    }
+    std::string res;
+    res.reserve(clean.size() + 2);
+    res.push_back('[');
+    res.append(clean);
+    res.push_back(']');
+    return res;
+}
+
+// Parses UTF-8 (or raw \xA7) EU4 text with colour codes into colored spans (icons flattened to ASCII fallback).
+// Preserves '\n' inside spans so callers can wrap or split by line.
+inline std::vector<ColoredSpan> parse_eu4_colored_text(std::string_view text) {
+    const auto tokens = parse_eu4_rich_text(text);
+    std::vector<ColoredSpan> out;
+    out.reserve(tokens.size());
+    for (const auto& tok : tokens) {
+        std::string piece;
+        std::uint32_t rgb = tok.rgb;
+        bool is_default = tok.is_default;
+        if (!tok.is_icon) {
+            piece = tok.text;
+        } else {
+            std::uint32_t fb_rgb = kDefaultTextRgb;
+            bool has_col = false;
+            piece = fallback_eu4_icon_label(tok.text, false, fb_rgb, has_col);
+            if (has_col && is_default) {
+                rgb = fb_rgb;
+                is_default = false;
+            }
+        }
+        if (!out.empty() && out.back().is_default == is_default && out.back().rgb == rgb) {
+            out.back().text += piece;
+        } else {
+            out.push_back(ColoredSpan{std::move(piece), rgb, is_default});
+        }
+    }
+    return out;
+}
+
+// --- Pure C++20 EU4 `.gfx` sprite index parser (for inline text icon resolution) ---
+
+struct GfxSpriteEntry {
+    std::string texture_path;  // Canonical PhysFS relative path (forward slashes, no "//", no leading "/")
+    std::int32_t num_frames = 1;
+};
+
+inline std::string normalize_vfs_asset_path(std::string_view raw) {
+    std::string out;
+    out.reserve(raw.size());
+    bool prev_slash = false;
+    for (char c : raw) {
+        if (c == '\\') c = '/';
+        if (c == '/') {
+            if (out.empty() || prev_slash) continue;
+            prev_slash = true;
+            out.push_back('/');
+        } else {
+            prev_slash = false;
+            out.push_back(c);
+        }
+    }
+    while (out.size() >= 2 && out[0] == '.' && out[1] == '/') {
+        out.erase(0, 2);
+    }
+    while (!out.empty() && out.back() == '/') {
+        out.pop_back();
+    }
+    return out;
+}
+
+// Parses `spriteType` / `textSpriteType` / `corneredTileSpriteType` definitions from an EU4 `.gfx`
+// text buffer into `out_by_lower_name` (lowercased sprite name -> normalized VFS path + frame count).
+inline void parse_gfx_sprites(std::string_view text,
+                              std::unordered_map<std::string, GfxSpriteEntry>& out_by_lower_name) {
+    auto lower_ascii = [](std::string_view sv) {
+        std::string r;
+        r.reserve(sv.size());
+        for (char c : sv) r.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c);
+        return r;
+    };
+
+    enum class TokKind { Word, String, Equals, LBrace, RBrace, Eof };
+    struct Tok {
+        TokKind kind = TokKind::Eof;
+        std::string val;
+    };
+
+    std::size_t pos = 0;
+    // Skip UTF-8 BOM if present
+    if (text.size() >= 3 && static_cast<std::uint8_t>(text[0]) == 0xEFu &&
+        static_cast<std::uint8_t>(text[1]) == 0xBBu && static_cast<std::uint8_t>(text[2]) == 0xBFu) {
+        pos = 3;
+    }
+
+    auto next_tok = [&]() -> Tok {
+        while (pos < text.size()) {
+            const char c = text[pos];
+            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+                ++pos;
+                continue;
+            }
+            if (c == '#') {
+                while (pos < text.size() && text[pos] != '\n') ++pos;
+                continue;
+            }
+            if (c == '=') {
+                ++pos;
+                return Tok{TokKind::Equals, "="};
+            }
+            if (c == '{') {
+                ++pos;
+                return Tok{TokKind::LBrace, "{"};
+            }
+            if (c == '}') {
+                ++pos;
+                return Tok{TokKind::RBrace, "}"};
+            }
+            if (c == '"') {
+                ++pos;
+                std::string s;
+                while (pos < text.size() && text[pos] != '"') {
+                    if (text[pos] == '\r' || text[pos] == '\n') break;
+                    s.push_back(text[pos++]);
+                }
+                if (pos < text.size() && text[pos] == '"') ++pos;
+                return Tok{TokKind::String, std::move(s)};
+            }
+            const std::size_t start = pos;
+            while (pos < text.size()) {
+                const char w = text[pos];
+                if (w == ' ' || w == '\t' || w == '\r' || w == '\n' || w == '=' || w == '{' || w == '}' || w == '#' ||
+                    w == '"') {
+                    break;
+                }
+                ++pos;
+            }
+            return Tok{TokKind::Word, std::string(text.substr(start, pos - start))};
+        }
+        return Tok{TokKind::Eof, {}};
+    };
+
+    auto skip_block = [&]() {
+        int depth = 1;
+        while (depth > 0) {
+            Tok t = next_tok();
+            if (t.kind == TokKind::Eof) break;
+            if (t.kind == TokKind::LBrace) ++depth;
+            else if (t.kind == TokKind::RBrace) --depth;
+        }
+    };
+
+    while (true) {
+        Tok t = next_tok();
+        if (t.kind == TokKind::Eof) break;
+        if (t.kind != TokKind::Word) continue;
+        const std::string low = lower_ascii(t.val);
+        if (low == "spritetype" || low == "textspritetype" || low == "corneredtilespritetype") {
+            Tok eq = next_tok();
+            if (eq.kind != TokKind::Equals) continue;
+            Tok lb = next_tok();
+            if (lb.kind != TokKind::LBrace) continue;
+
+            std::string sprite_name;
+            std::string tex_path;
+            std::int32_t num_frames = 1;
+
+            while (true) {
+                Tok k = next_tok();
+                if (k.kind == TokKind::Eof || k.kind == TokKind::RBrace) break;
+                if (k.kind == TokKind::LBrace) {
+                    skip_block();
+                    continue;
+                }
+                if (k.kind != TokKind::Word && k.kind != TokKind::String) continue;
+                const std::string kl = lower_ascii(k.val);
+                Tok eq2 = next_tok();
+                if (eq2.kind != TokKind::Equals) {
+                    if (eq2.kind == TokKind::LBrace) skip_block();
+                    else if (eq2.kind == TokKind::RBrace) break;
+                    continue;
+                }
+                Tok v = next_tok();
+                if (v.kind == TokKind::LBrace) {
+                    skip_block();
+                    continue;
+                }
+                if (v.kind == TokKind::Eof || v.kind == TokKind::RBrace) break;
+                if (kl == "name") {
+                    sprite_name = v.val;
+                } else if (kl == "texturefile") {
+                    tex_path = normalize_vfs_asset_path(v.val);
+                } else if (kl == "noofframes") {
+                    int parsed = 0;
+                    bool ok = !v.val.empty();
+                    for (char ch : v.val) {
+                        if (ch < '0' || ch > '9') {
+                            ok = false;
+                            break;
+                        }
+                        parsed = parsed * 10 + (ch - '0');
+                        if (parsed > 1024) {
+                            ok = false;
+                            break;
+                        }
+                    }
+                    if (ok && parsed >= 1) num_frames = parsed;
+                }
+            }
+
+            if (!sprite_name.empty() && !tex_path.empty()) {
+                out_by_lower_name[lower_ascii(sprite_name)] = GfxSpriteEntry{std::move(tex_path), num_frames};
+            }
+        }
+    }
+}
+
+// Resolves an EU4 inline icon token name (from £<name>£ or £<name>) following
+// EU4's native priority order: GFX_text_<name> -> GFX_<name> -> <name>.
+inline const GfxSpriteEntry* resolve_eu4_text_icon_sprite(
+    const std::unordered_map<std::string, GfxSpriteEntry>& sprites_by_lower_name,
+    std::string_view icon_name) noexcept {
+    if (icon_name.empty() || sprites_by_lower_name.empty()) return nullptr;
+    std::string low;
+    low.reserve(icon_name.size());
+    for (char c : icon_name) {
+        low.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c);
+    }
+
+    if (const auto it = sprites_by_lower_name.find("gfx_text_" + low); it != sprites_by_lower_name.end()) {
+        return &it->second;
+    }
+    if (const auto it = sprites_by_lower_name.find("gfx_" + low); it != sprites_by_lower_name.end()) {
+        return &it->second;
+    }
+    if (const auto it = sprites_by_lower_name.find(low); it != sprites_by_lower_name.end()) {
+        return &it->second;
+    }
+    return nullptr;
 }
 
 }  // namespace edg::core

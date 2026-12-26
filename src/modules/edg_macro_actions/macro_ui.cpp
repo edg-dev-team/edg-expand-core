@@ -6,6 +6,7 @@
 #include <misc/cpp/imgui_stdlib.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -49,20 +50,48 @@ ImVec4 scale_color(ImVec4 c, float factor) noexcept {
                   c.w);
 }
 
-void draw_colored_text_wrapped(const std::string& text) {
+void draw_colored_text_wrapped(const std::string& text, bool zh) {
     if (text.empty()) return;
-    const auto spans = edg::core::parse_eu4_colored_text(text);
-    // Split spans line-by-line so ImGui::SameLine(0, 0) renders inline color switches cleanly.
+    const auto tokens = edg::core::parse_eu4_rich_text(text);
+    const float line_h = ImGui::GetTextLineHeight();
+    // Split tokens line-by-line so ImGui::SameLine(0, 0) renders inline colors and native icons cleanly.
     bool line_started = false;
-    for (const auto& sp : spans) {
+    for (const auto& tok : tokens) {
+        if (tok.is_icon) {
+            const UiIconTexture ico = resolve_ui_icon_texture(tok.text);
+            if (ico.ready && ico.tex_id != 0 && ico.width > 0 && ico.height > 0) {
+                if (line_started) ImGui::SameLine(0.0f, 2.0f);
+                const float frames = static_cast<float>(std::max(1, ico.num_frames));
+                const float frame_w = static_cast<float>(ico.width) / frames;
+                const float draw_h = std::max(10.0f, std::round(line_h));
+                const float draw_w = std::max(8.0f, std::round(draw_h * (frame_w / static_cast<float>(ico.height))));
+                ImGui::Image(static_cast<ImTextureID>(ico.tex_id), ImVec2(draw_w, draw_h),
+                             ImVec2(0.0f, 0.0f), ImVec2(1.0f / frames, 1.0f));
+                line_started = true;
+            } else {
+                std::uint32_t fb_rgb = edg::core::kDefaultTextRgb;
+                bool has_col = false;
+                const std::string label = edg::core::fallback_eu4_icon_label(tok.text, zh, fb_rgb, has_col);
+                if (!label.empty()) {
+                    if (line_started) ImGui::SameLine(0.0f, 1.0f);
+                    const ImVec4 col = has_col ? rgb_to_vec4(fb_rgb)
+                                               : (tok.is_default ? ImGui::GetStyleColorVec4(ImGuiCol_Text)
+                                                                 : rgb_to_vec4(tok.rgb));
+                    ImGui::TextColored(col, "%s", label.c_str());
+                    line_started = true;
+                }
+            }
+            continue;
+        }
+
         std::size_t pos = 0;
-        while (pos < sp.text.size()) {
-            const std::size_t nl = sp.text.find('\n', pos);
-            const std::size_t end = (nl == std::string::npos) ? sp.text.size() : nl;
-            const std::string_view part(sp.text.data() + pos, end - pos);
+        while (pos < tok.text.size()) {
+            const std::size_t nl = tok.text.find('\n', pos);
+            const std::size_t end = (nl == std::string::npos) ? tok.text.size() : nl;
+            const std::string_view part(tok.text.data() + pos, end - pos);
             if (!part.empty()) {
                 if (line_started) ImGui::SameLine(0.0f, 0.0f);
-                const ImVec4 col = sp.is_default ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : rgb_to_vec4(sp.rgb);
+                const ImVec4 col = tok.is_default ? ImGui::GetStyleColorVec4(ImGuiCol_Text) : rgb_to_vec4(tok.rgb);
                 ImGui::TextColored(col, "%.*s", static_cast<int>(part.size()), part.data());
                 line_started = true;
             }
@@ -95,14 +124,14 @@ void render_action_tooltip(const RenderSnapshot& snap, const UiPageMeta& page, c
 
     const bool matched = tip.ready && tip.page_id == page.id && tip.action_id == act.id &&
                          tip.tier_id == snap.selected_tier_id && tip.province_id == province_id;
+    const bool zh = snap.chinese_ui;
 
     if (matched && !tip.title.empty()) {
-        draw_colored_text_wrapped(tip.title);
+        draw_colored_text_wrapped(tip.title, zh);
     } else {
         ImGui::TextColored(ImVec4(0.95f, 0.80f, 0.35f, 1.0f), "%s", act.label.c_str());
     }
 
-    const bool zh = snap.chinese_ui;
     if (avail == edg_macro::ActionAvailability::Ready) {
         ImGui::TextColored(ImVec4(0.32f, 0.84f, 0.48f, 1.0f), "%s", zh ? "状态：可执行" : "Status: Ready");
     } else if (avail == edg_macro::ActionAvailability::Blocked) {
@@ -114,11 +143,11 @@ void render_action_tooltip(const RenderSnapshot& snap, const UiPageMeta& page, c
     if (matched) {
         if (!tip.trigger_text.empty()) {
             ImGui::Separator();
-            draw_colored_text_wrapped(tip.trigger_text);
+            draw_colored_text_wrapped(tip.trigger_text, zh);
         }
         if (!tip.effect_text.empty()) {
             ImGui::Separator();
-            draw_colored_text_wrapped(tip.effect_text);
+            draw_colored_text_wrapped(tip.effect_text, zh);
         }
     } else {
         ImGui::TextDisabled("%s", zh ? "正在读取详细提示..." : "Loading tooltip...");

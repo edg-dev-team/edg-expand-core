@@ -1,5 +1,6 @@
 #include "modules/edg_macro_actions/imgui_backend.hpp"
 #include "modules/edg_macro_actions/shared_state.hpp"
+#include "core/text_utils.hpp"
 
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -15,9 +16,11 @@
 #include <atomic>
 #include <climits>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
@@ -73,6 +76,74 @@ IDirect3DDevice9* g_dx9_device = nullptr;
 HWND g_win32_hwnd = nullptr;
 float g_loaded_scale = 0.0f;
 bool g_was_drawing = false;
+
+// Render-thread D3D9 cache of lazily uploaded EU4 inline tooltip icon textures.
+// Pixel copies stay in RAM (~a few KB per icon) so Device::Reset/ResetEx can
+// cleanly Release() D3DPOOL_DEFAULT dynamic textures and recreate them seamlessly.
+struct CachedIconTex {
+    edg::core::ImageRgba pixels;
+    int num_frames = 1;
+    IDirect3DTexture9* tex = nullptr;
+    bool has_asset = false;
+    bool missing = false;
+    bool requested = false;
+};
+std::unordered_map<std::string, CachedIconTex> g_icon_cache;
+
+void invalidate_icon_textures_locked() noexcept {
+    for (auto& [key, entry] : g_icon_cache) {
+        if (entry.tex != nullptr) {
+            entry.tex->Release();
+            entry.tex = nullptr;
+        }
+    }
+}
+
+IDirect3DTexture9* upload_rgba_to_dx9_locked(IDirect3DDevice9* device, const edg::core::ImageRgba& img) noexcept {
+    if (device == nullptr || !img.valid()) return nullptr;
+    IDirect3DTexture9* dx_tex = nullptr;
+    // Matches ImGui_ImplDX9_UpdateTexture: D3DUSAGE_DYNAMIC + D3DPOOL_DEFAULT + D3DFMT_A8R8G8B8
+    // works uniformly across D3D9, D3D9Ex, and DXVK.
+    const HRESULT hr = device->CreateTexture(static_cast<UINT>(img.width), static_cast<UINT>(img.height), 1,
+                                             D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &dx_tex, nullptr);
+    if (FAILED(hr) || dx_tex == nullptr) return nullptr;
+
+    D3DLOCKED_RECT lr{};
+    if (SUCCEEDED(dx_tex->LockRect(0, &lr, nullptr, 0)) && lr.pBits != nullptr) {
+        auto* dst_base = static_cast<std::uint8_t*>(lr.pBits);
+        for (int y = 0; y < img.height; ++y) {
+            const std::uint8_t* src_row =
+                img.pixels.data() + static_cast<std::size_t>(y) * static_cast<std::size_t>(img.width) * 4u;
+            std::uint8_t* dst_row = dst_base + static_cast<std::size_t>(y) * static_cast<std::size_t>(lr.Pitch);
+            for (int x = 0; x < img.width; ++x) {
+                dst_row[x * 4 + 0] = src_row[x * 4 + 2];  // B
+                dst_row[x * 4 + 1] = src_row[x * 4 + 1];  // G
+                dst_row[x * 4 + 2] = src_row[x * 4 + 0];  // R
+                dst_row[x * 4 + 3] = src_row[x * 4 + 3];  // A
+            }
+        }
+        dx_tex->UnlockRect(0);
+        return dx_tex;
+    }
+
+    dx_tex->Release();
+    return nullptr;
+}
+
+// EndScene may run on offscreen render targets (post-processing, map buffers, etc.)
+// before the final backbuffer pass; draw ImGui strictly on the back buffer only.
+bool targets_back_buffer(IDirect3DDevice9* device) noexcept {
+    IDirect3DSurface9* target = nullptr;
+    IDirect3DSurface9* back = nullptr;
+    bool same = false;
+    if (SUCCEEDED(device->GetRenderTarget(0, &target)) &&
+        SUCCEEDED(device->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) {
+        same = (target == back);
+    }
+    if (target != nullptr) target->Release();
+    if (back != nullptr) back->Release();
+    return same;
+}
 
 struct MappedFont {
     const wchar_t* file = nullptr;
@@ -365,6 +436,7 @@ void subclass_before_device(HWND focus, const D3DPRESENT_PARAMETERS* params) {
 }
 
 void release_imgui_device_locked() {
+    invalidate_icon_textures_locked();
     if (g_imgui_ctx != nullptr) {
         ImGuiContext* prev = ImGui::GetCurrentContext();
         ImGui::SetCurrentContext(g_imgui_ctx);
@@ -395,6 +467,7 @@ void ensure_imgui_initialized_locked(IDirect3DDevice9* device) {
     }
 
     if (g_dx9_device != device) {
+        invalidate_icon_textures_locked();
         if (g_dx9_device != nullptr) {
             ImGui_ImplDX9_Shutdown();
         }
@@ -415,6 +488,10 @@ void ensure_imgui_initialized_locked(IDirect3DDevice9* device) {
 HRESULT STDMETHODCALLTYPE on_end_scene(IDirect3DDevice9* device) noexcept {
     SharedState& s = shared();
     if (device != nullptr && s.should_draw_overlay()) {
+        // Skip offscreen render targets so EU4 does not stretch/composite our UI onto the map layer.
+        if (!targets_back_buffer(device)) {
+            return g_end_scene.hook.next(device);
+        }
         try {
             std::lock_guard lock(g_ui_mutex);
             if (g_win32_hwnd == nullptr) {
@@ -462,6 +539,9 @@ HRESULT STDMETHODCALLTYPE on_end_scene(IDirect3DDevice9* device) noexcept {
 HRESULT STDMETHODCALLTYPE on_reset(IDirect3DDevice9* device, D3DPRESENT_PARAMETERS* params) noexcept {
     {
         std::lock_guard lock(g_ui_mutex);
+        if (g_dx9_device == device) {
+            invalidate_icon_textures_locked();
+        }
         if (g_imgui_ctx != nullptr && g_dx9_device == device) {
             ImGuiContext* prev = ImGui::GetCurrentContext();
             ImGui::SetCurrentContext(g_imgui_ctx);
@@ -486,6 +566,9 @@ HRESULT STDMETHODCALLTYPE on_reset_ex(IDirect3DDevice9Ex* device, D3DPRESENT_PAR
                                       D3DDISPLAYMODEEX* mode) noexcept {
     {
         std::lock_guard lock(g_ui_mutex);
+        if (g_dx9_device == device) {
+            invalidate_icon_textures_locked();
+        }
         if (g_imgui_ctx != nullptr && g_dx9_device == device) {
             ImGuiContext* prev = ImGui::GetCurrentContext();
             ImGui::SetCurrentContext(g_imgui_ctx);
@@ -584,6 +667,56 @@ HRESULT WINAPI on_create9ex(UINT version, IDirect3D9Ex** out) noexcept {
 }
 
 }  // namespace
+
+UiIconTexture resolve_ui_icon_texture(std::string_view icon_name) {
+    UiIconTexture out{};
+    if (icon_name.empty() || g_dx9_device == nullptr) return out;
+
+    const std::string key = edg::core::ascii_lower(icon_name);
+    auto& entry = g_icon_cache[key];
+
+    if (entry.tex != nullptr) {
+        out.tex_id = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(entry.tex));
+        out.width = entry.pixels.width;
+        out.height = entry.pixels.height;
+        out.num_frames = entry.num_frames;
+        out.ready = true;
+        return out;
+    }
+
+    if (entry.missing) return out;
+
+    if (!entry.has_asset) {
+        DecodedIconAsset asset{};
+        if (shared().try_get_decoded_icon(key, asset)) {
+            if (!asset.found || !asset.image.valid()) {
+                entry.missing = true;
+                return out;
+            }
+            entry.pixels = std::move(asset.image);
+            entry.num_frames = std::max(1, asset.num_frames);
+            entry.has_asset = true;
+        } else {
+            if (!entry.requested) {
+                entry.requested = true;
+                shared().push_intent(UiIntent{UiIntentKind::RequestIcon, {}, key, {}, 0, {}});
+            }
+            return out;
+        }
+    }
+
+    if (entry.has_asset && entry.pixels.valid()) {
+        entry.tex = upload_rgba_to_dx9_locked(g_dx9_device, entry.pixels);
+        if (entry.tex != nullptr) {
+            out.tex_id = static_cast<std::uint64_t>(reinterpret_cast<std::uintptr_t>(entry.tex));
+            out.width = entry.pixels.width;
+            out.height = entry.pixels.height;
+            out.num_frames = entry.num_frames;
+            out.ready = true;
+        }
+    }
+    return out;
+}
 
 bool install_imgui_backend(anvil::Host& host) {
     g_mod_host = host;
