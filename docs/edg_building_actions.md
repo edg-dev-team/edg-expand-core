@@ -76,7 +76,7 @@ on_obsolete = {
 
 ## 未来扩展其他自定义 `on_action`（开发者参考）
 
-借助共享底座 [on_action_engine.hpp](file:///d:/WorkSpace_Zcode/eu4.dll/anvil-workspace/plugins/edg_expand_core/src/core/on_action_engine.hpp)，任何模块只需两行即可新增新的 `common/on_actions/*.txt` 键：
+借助共享底座 [on_action_engine.hpp](../src/core/on_action_engine.hpp)，任何模块只需两行即可新增新的 `common/on_actions/*.txt` 键：
 
 ```cpp
 // 初始化阶段注册

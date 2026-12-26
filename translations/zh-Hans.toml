@@ -1,7 +1,7 @@
 status = "checked"
 
 [text]
-"Unified native Anvil plugin suite for EDG Expand (EU4 1.37.5): combines key-level script patching, independent special units, custom script effects, diplomatic upkeep power rules, and read-only custom map modes in a single modular DLL." = "适用于归墟之门拓展（EU4 1.37.5）的一体化原生 Anvil 插件套件：将键级脚本覆写、独立特殊兵种、自定义脚本效果、外交维护规则与只读自定义地图模式整合至单一模块化 DLL 中。"
+"Unified native Anvil plugin suite for EDG Expand (EU4 1.37.5): 10 modular features covering key-level script patching, special units, script extensions, power rules, custom map modes, engine/vanilla fixes, building on_actions, dynamic flags, and province macro editor." = "适用于归墟之门拓展（EU4 1.37.5）的一体化原生 Anvil 插件套件：内置 10 个独立模块，涵盖键级脚本覆写、独立特殊兵种、原生脚本拓展、点数与外交规则、自定义地图模式、引擎与原版修复、建筑事件总线、动态旗帜与省份宏编辑器。"
 
 # Module groups & module descriptions
 "Gameplay" = "玩法与脚本模块"

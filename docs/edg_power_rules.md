@@ -68,18 +68,11 @@ has_dlc = "anvil:edg-expand-core"
 ## 构建与单元测试
 
 ```bash
-# 1. 运行全量单元测试（含 edg_power_rules）
-py -3 plugins\edg_expand_core\tests\run_all_tests.py
+# 1. 运行全量纯 C++20 单元测试（含 edg_power_rules）
+py -3 tests/run_all_tests.py
 
-# 2. 编译一体化插件并执行 anvil check（MSVC /W4，要求零警告）
-py -3 tools\build_plugin.py ^
-  --source plugins\edg_expand_core ^
-  --sdk downloads\anvil-sdk-v1.29-local ^
-  --exe "D:\steam\steamapps\common\Europa Universalis IV\eu4.exe" ^
-  --check-target edg_expand_core-check --fresh
-
-# 3. 部署到本机 EU4 并全量推演校验
-py -3 tools\install_plugin.py --game "D:\steam\steamapps\common\Europa Universalis IV" remove --id edg-expand-core
-py -3 tools\install_plugin.py --game "D:\steam\steamapps\common\Europa Universalis IV" install --src plugins\edg_expand_core\build\plugin\edg-expand-core
-py -3 tools\anvil_check.py --anvil downloads\anvil-sdk-v1.28.0\_extracted\bin\anvil.exe game --game "D:\steam\steamapps\common\Europa Universalis IV" --user-dir _userdir_vanilla --format json
+# 2. 使用离线 Anvil SDK 编译一体化插件并运行 anvil check（详见根目录 README.md）
+cmake --preset release -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" -DEU4_EXE="<path/to/eu4.exe>"
+cmake --build build --config Release --parallel
+cmake --build build --config Release --target edg_expand_core-check
 ```

@@ -1,0 +1,48 @@
+name: 功能提案 / 接口设计（Feature Request / RFC）
+description: 提议新的原生 Effect/Trigger、模块增强或跨仓协作接口
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: target_domain
+    attributes:
+      label: 建议落位模块
+      options:
+        - edg_script_ext（无状态脚本原语）
+        - edg_power_rules（有状态玩法规则）
+        - edg_mod_patcher（键级 AST 补丁）
+        - edg_special_units（独立特殊兵种）
+        - edg_map_modes（只读地图模式）
+        - edg_engine_fixes（非玩法稳定性修复）
+        - edg_vanilla_fixes（原版加载器/玩法 Bug 修复）
+        - edg_building_actions（建筑生命周期）
+        - edg_dynamic_flags（只读动态旗帜）
+        - edg_macro_actions（省份宏编辑器）
+        - 提议新模块（需说明独立开关理由）
+    validations:
+      required: true
+
+  - type: textarea
+    id: motivation
+    attributes:
+      label: 使用场景与动机
+      description: 描述 EU4 原版脚本为何难以实现或存在性能/体验瓶颈，以及该能力对 EDG Expand / 社区的价值。
+    validations:
+      required: true
+
+  - type: textarea
+    id: spec
+    attributes:
+      label: 建议的脚本语法或配置草案
+      description: 请给出期望的 Clausewitz 脚本或配置写法示例。
+      render: text
+
+  - type: dropdown
+    id: gameplay_impact
+    attributes:
+      label: 是否影响玩法/校验和（affects_gameplay）
+      options:
+        - "true（影响玩法，铁人/联机 opt-in）"
+        - "false（纯只读界面或非玩法稳定性修复，兼容铁人）"
+        - 不确定
+    validations:
+      required: true

@@ -10,8 +10,11 @@ plugins/edg_expand_core/
 ├── plugin.toml                     # 插件元信息与 10 个 [[modules]] 声明
 ├── symbols.toml / symbols.lock     # 合并去重后的统一符号表（纯 SHA-256 摘要）与验签锁文件
 ├── settings.toml                   # 统一配置（按 module 归属分组，共 25 项）
-├── translations/zh-Hans.toml       # 完整中文翻译
+├── translations/zh-Hans.toml       # Anvil 宿主菜单中文翻译（仅对应 plugin.toml / settings.toml）
+├── i18n/                           # 外置插件 UI 多语言真源（en.toml / zh-Hans.toml，支持局内热重载）
+├── tools/gen_i18n_header.py        # 构建期 i18n 键/占位符一致性校验与内置兜底头生成器
 ├── third_party/imgui/              # 离线打包 MIT Dear ImGui v1.93.1（供 edg_macro_actions 使用）
+├── CMakePresets.json               # 独立构建预设（支持离线 Anvil SDK 路径注入）
 ├── src/
 │   ├── plugin_entry.cpp            # 唯一 ANVIL_PLUGIN 入口，编排 core 与 10 大模块初始化
 │   ├── core/                       # 跨模块共享底座
@@ -77,22 +80,84 @@ plugins/edg_expand_core/
 3. **注册编译与入口**：在 `CMakeLists.txt` 的 `SOURCES` 追加新 `.cpp`，在 `src/plugin_entry.cpp` 的 `load()` 中调用 `edg::<feature_name>::init(ctx)`（若需注册自定义脚本效果/触发器/on_actions，放在对应引擎 `install()` 之前）。
 4. **文档、验证与部署**：同步登记到 `README.md`、`docs/API_REFERENCE.md`、`docs/DEVELOPMENT_CONVENTIONS.md` 及分模块文档 `docs/<feature_name>.md`，然后运行下方构建、单元测试与全量启动推演命令。
 
-## 构建、测试与部署命令
+## 构建、测试与部署
+
+### 前置条件
+
+- Windows x64 + **Visual Studio 2022（MSVC v143 / C++20）** + **CMake >= 3.25** + **Python >= 3.11**（仅用于 `gen_i18n_header.py` 与单元测试驱动）。
+- **Anvil SDK（离线构法）**：本套件依赖 Anvil API 2 的 `[[modules]]` 与 1.29 阶段扩展（`anvil-script.triggers`、`anvil-map`、`anvil-overlay` 与 `AnvilHost::unsubscribe` 等）。在 Anvil 上游发布对应正式版 SDK 归档前，本地构建请通过 `-DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK=<离线 SDK 解压目录>` 指向从 [Anvil 仓库](https://github.com/happy-dwarf-team/anvil) 构建或取得的离线 Anvil SDK（含 `cmake/`、`include/`、`bin/anvil.exe`）。
+
+### 1. 运行纯 C++20 单元测试（无需 Anvil SDK 或 `eu4.exe`）
 
 ```bash
-# 1) 编译 DLL 并运行 anvil check（MSVC /W4 零警告；按本机 Steam 路径调整 --exe）
-py -3 tools\build_plugin.py --source plugins\edg_expand_core --sdk downloads\anvil-sdk-v1.29-local --exe "D:\game\steam\steamapps\common\Europa Universalis IV\eu4.exe" --check-target edg_expand_core-check --fresh
-
-# 2) 运行全部纯 C++20 单元测试（10 个套件）
-py -3 plugins\edg_expand_core\tests\run_all_tests.py
-
-# 3) 卸旧装新并执行游戏全量推演校验
-py -3 tools\install_plugin.py --game "D:\game\steam\steamapps\common\Europa Universalis IV" remove --id edg-expand-core
-py -3 tools\install_plugin.py --game "D:\game\steam\steamapps\common\Europa Universalis IV" install --src plugins\edg_expand_core\build\plugin\edg-expand-core
-py -3 tools\anvil_check.py --anvil downloads\anvil-sdk-v1.29-local\bin\anvil.exe game --game "D:\game\steam\steamapps\common\Europa Universalis IV" --user-dir _userdir_vanilla --format json
+py -3 tests/run_all_tests.py
 ```
+
+### 2. 使用离线 Anvil SDK 配置、编译与符号验签
+
+```bash
+# 使用预设配置（推荐；可按本机实际目录传入离线 SDK 与 eu4.exe 路径）
+cmake --preset release \
+  -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" \
+  -DEU4_EXE="<path/to/Europa Universalis IV/eu4.exe>"
+
+# 编译 Release DLL（MSVC /W4，要求零警告）
+cmake --build build --config Release --parallel
+
+# 运行 anvil check（校验 plugin.toml / settings.toml / translations / symbols.lock）
+cmake --build build --config Release --target edg_expand_core-check
+```
+
+若本机未配置 `EU4_EXE`，也可省略 `-DEU4_EXE` 完成离线编译，并用 SDK 自带的 `anvil.exe` 执行无游戏二进制的清单与锁文件校验：
+
+```bash
+"<path/to/anvil-sdk>/bin/anvil.exe" check .
+```
+
+### 3. 本地部署与实机推演
+
+编译产物位于 `build/plugin/edg-expand-core/`（含 `edg_expand_core.dll`、`plugin.toml`、`symbols.toml`、`settings.toml`、`translations/`、`i18n/`、`LICENSE`）。将其复制到：
+- 游戏目录 `<EU4>/anvil/plugins/edg-expand-core/`，或
+- 随 Mod 分发目录 `<Mod>/anvil/edg-expand-core/`（注意：**不要**将编译产物提交进 `EDG Expand` Git 仓库）。
+
+部署后可用 `anvil.exe game --game "<path/to/Europa Universalis IV>" --format json` 验证完整加载与符号无冲突。
+
+---
+
+## 配套 Mod 与版本兼容矩阵
+
+| 组件 | 当前基线 | 仓库 / 说明 |
+| --- | --- | --- |
+| Europa Universalis IV | `1.37.5`（Steam Windows x64） | 唯一受支持的游戏版本（以 `symbols.toml` 摘要为准） |
+| Anvil Loader / SDK | API 2（`>= 1.28.0`，完整特性需 1.29 SDK） | [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil) |
+| `edg-expand-core` | `1.0.0` | 本仓库（GitHub 主仓，`master` 分支） |
+| `EDG Expand` | `0.1.0` | 配套内容与补丁 Mod（Gitee 仓库） |
+
+---
+
+## 插件目录外文件读取声明（透明性与安全）
+
+为符合 Anvil 插件安全审查准则，本插件**不联网、不自更新、不加载插件目录外任何可执行代码或脚本字节码**，仅在游戏进程内通过只读/受限路径访问以下数据文件（全部按不可信输入解析）：
+
+| 读取目标 | 所属模块 | 用途与解析方式 |
+| --- | --- | --- |
+| `<启用 Mod>/edg_anvil_patches/**/*.txt` | `edg_mod_patcher` | 读取声明式键级补丁指令，合成纯文本虚拟文件挂载到内存 STORE-ZIP |
+| `<启用 Mod>/common/edg_special_units/*.txt` | `edg_special_units` | 读取特殊兵种文本定义（纯键值解析，不执行代码） |
+| `<启用 Mod>/edg_map_modes/*.txt` | `edg_map_modes` | 读取只读自定义地图模式条目与颜色配置 |
+| `<启用 Mod>/common/edg_dynamic_flags/*.txt` 及 `gfx/dynamic_flags/*.{tga,dds}` | `edg_dynamic_flags` | 读取动态旗帜规则（原生触发器）与图片像素数据 |
+| `<启用 Mod>/edg_macro_actions/*.txt` | `edg_macro_actions` | 读取省份宏编辑器列、筛选与按钮布局配置 |
+| `<plugin_dir>/i18n/*.toml` | `core` | 读取插件外置多语言文本（纯键值 TOML） |
+| `<EU4>/anvil/data/edg-expand-core/` | `edg_mod_patcher`（仅在用户开启 `mod_patcher_dump_patched` 时写入） | 诊断导出合成后的虚拟脚本供开发者 diff |
+
+---
+
+## 参与贡献与安全反馈
+
+- 开发流程、分支与 PR 规范请阅读 **[CONTRIBUTING.md](CONTRIBUTING.md)** 与 **[docs/DEVELOPMENT_CONVENTIONS.md](docs/DEVELOPMENT_CONVENTIONS.md)**。
+- 社区行为准则请阅读 **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)**。
+- 如发现内存安全、越权访问或崩溃隐患，请按 **[SECURITY.md](SECURITY.md)** 通过私密通道报告。
 
 ## 开源协议与免责声明
 
-- 本项目源码基于 [MIT License](LICENSE) 开源；内嵌 Dear ImGui（`third_party/imgui/`）遵循 MIT License。
-- **非官方免责声明**：本项目为面向《欧陆风云4》（Europa Universalis IV）及 Anvil 生态的社区非官方模组插件，与 Paradox Interactive AB 无任何官方关联、背书或授权关系。仓库中不包含任何原版游戏二进制文件、原始字节片段或受版权保护的游戏资产（所有符号校验均基于 SHA-256 摘要），仅供技术学习与个人游戏体验扩展，使用风险由使用者自行承担。
+- 本项目源码基于 [MIT License](LICENSE) 开源（Copyright (c) 2026 EDG Expand Contributors）；第三方组件许可汇总见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)（内嵌 Dear ImGui 遵循 MIT License，Anvil SDK 遵循 MIT License）。
+- **非官方免责声明**：本项目为面向《欧陆风云4》（Europa Universalis IV）及 Anvil 生态的社区非官方模组插件，与 Paradox Interactive AB 无任何官方关联、背书或授权关系。仓库中不包含任何原版游戏二进制文件、原始字节片段或受版权保护的游戏资产（所有符号校验均基于 SHA-256 摘要），使用请遵守 Paradox User Mod Policy，使用风险由使用者自行承担。

@@ -1,0 +1,12 @@
+# Default code owners for edg-expand-core
+* @infinite-create
+
+# Core engine layer, symbol digests, build & CI must be reviewed by maintainers
+/src/core/ @infinite-create
+/symbols.toml @infinite-create
+/symbols.lock @infinite-create
+/plugin.toml @infinite-create
+/CMakeLists.txt @infinite-create
+/.github/ @infinite-create
+/SECURITY.md @infinite-create
+/LICENSE @infinite-create

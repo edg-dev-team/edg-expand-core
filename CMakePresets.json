@@ -1,0 +1,56 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": {
+    "major": 3,
+    "minor": 25,
+    "patch": 0
+  },
+  "configurePresets": [
+    {
+      "name": "base",
+      "hidden": true,
+      "generator": "Visual Studio 17 2022",
+      "architecture": {
+        "value": "x64",
+        "strategy": "set"
+      },
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
+      }
+    },
+    {
+      "name": "release",
+      "displayName": "Release (MSVC x64, /WX)",
+      "description": "Configure Release build. Pass -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK=<path> for offline Anvil SDK.",
+      "inherits": "base"
+    },
+    {
+      "name": "debug",
+      "displayName": "Debug (MSVC x64)",
+      "description": "Configure Debug build without warnings-as-errors.",
+      "inherits": "base",
+      "cacheVariables": {
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "OFF"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "release",
+      "configurePreset": "release",
+      "configuration": "Release"
+    },
+    {
+      "name": "check",
+      "configurePreset": "release",
+      "configuration": "Release",
+      "targets": ["edg_expand_core-check"]
+    },
+    {
+      "name": "debug",
+      "configurePreset": "debug",
+      "configuration": "Debug"
+    }
+  ]
+}

@@ -6,6 +6,7 @@ Compiles and executes every module's standalone unit test suite under MSVC /W4.
 """
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 
@@ -28,11 +29,24 @@ SUITES = [
 
 
 def find_vcvars():
-    vswhere = r"C:\Program Files (x86)\Microsoft Visual Studio\Installer\vswhere.exe"
-    p = subprocess.run([vswhere, "-latest", "-products", "*", "-property", "installationPath"],
+    if os.environ.get("VCToolsInstallDir") and shutil.which("cl"):
+        return None
+    program_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    vswhere = os.path.join(program_files_x86, "Microsoft Visual Studio", "Installer", "vswhere.exe")
+    if not os.path.isfile(vswhere):
+        if shutil.which("cl"):
+            return None
+        raise FileNotFoundError(f"vswhere.exe not found at {vswhere} and cl.exe is not in PATH")
+    p = subprocess.run([vswhere, "-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath"],
                        capture_output=True, timeout=30)
-    root = p.stdout.decode("gbk", "replace").strip().splitlines()[0]
-    return os.path.join(root, r"VC\Auxiliary\Build\vcvars64.bat")
+    lines = [ln.strip() for ln in p.stdout.decode("utf-8", "replace").splitlines() if ln.strip()]
+    if not lines:
+        p = subprocess.run([vswhere, "-latest", "-products", "*", "-property", "installationPath"],
+                           capture_output=True, timeout=30)
+        lines = [ln.strip() for ln in p.stdout.decode("utf-8", "replace").splitlines() if ln.strip()]
+    if not lines:
+        raise RuntimeError("No Visual Studio installation with C++ tools found via vswhere.exe")
+    return os.path.join(lines[0], r"VC\Auxiliary\Build\vcvars64.bat")
 
 
 def main():
@@ -44,9 +58,10 @@ def main():
     for name, src_cpp, inc_dir in SUITES:
         exe_path = OUT_DIR / f"test_{name}.exe"
         obj_path = OUT_DIR / f"test_{name}.obj"
+        prefix = f'call "{vcvars}" >nul && ' if vcvars else ""
         cmd = (
-            f'call "{vcvars}" >nul && '
-            f'cl /nologo /std:c++20 /W4 /utf-8 /EHsc /I"{inc_dir}" /I"{ROOT / "src"}" '
+            f'{prefix}'
+            f'cl /nologo /std:c++20 /W4 /WX /utf-8 /EHsc /I"{inc_dir}" /I"{ROOT / "src"}" '
             f'/Fo:"{obj_path}" /Fe:"{exe_path}" "{src_cpp}" && '
             f'"{exe_path}"'
         )

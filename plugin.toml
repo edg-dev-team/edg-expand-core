@@ -4,17 +4,22 @@
 # Consolidates all EDG native modules into a single DLL (`edg_expand_core.dll`)
 # with Anvil [[modules]] isolation so each feature category can be toggled and
 # managed independently:
-#   - edg_mod_patcher:   Key-level AST script patching via in-memory STORE-ZIP
-#   - edg_special_units: Independent instance-level special unit framework
-#   - edg_script_ext:    Extensible native CEffect engine & edg_add_value_from_var
-#   - edg_power_rules:   Diplomatic relations upkeep & monthly monarch power rules
-#   - edg_map_modes:     Read-only custom map modes & filter overlay panels
+#   - edg_mod_patcher:      Key-level AST script patching via in-memory STORE-ZIP
+#   - edg_special_units:    Independent instance-level special unit framework
+#   - edg_script_ext:       Extensible native CEffect/CTrigger primitives
+#   - edg_power_rules:      Diplomatic relations upkeep & monthly monarch power rules
+#   - edg_map_modes:        Read-only custom map modes & filter overlay panels
+#   - edg_engine_fixes:     Non-gameplay EU4 engine stability fixes
+#   - edg_vanilla_fixes:    Targeted vanilla script/database loader bug fixes
+#   - edg_building_actions: Native building lifecycle on_actions bus
+#   - edg_dynamic_flags:    Read-only native trigger-driven dynamic country flags
+#   - edg_macro_actions:    Data-driven Dear ImGui province macro editor
 
 id = "edg-expand-core"
 name = "EDG Expand Core"
 version = "1.0.0"
-authors = ["y2468"]
-description = "Unified native Anvil plugin suite for EDG Expand (EU4 1.37.5): combines key-level script patching, independent special units, custom script effects, diplomatic upkeep power rules, and read-only custom map modes in a single modular DLL."
+authors = ["EDG Expand Contributors"]
+description = "Unified native Anvil plugin suite for EDG Expand (EU4 1.37.5): 10 modular features covering key-level script patching, special units, script extensions, power rules, custom map modes, engine/vanilla fixes, building on_actions, dynamic flags, and province macro editor."
 api = 2
 anvil = ">=1.28.0"
 entry = "edg_expand_core.dll"
@@ -24,6 +29,8 @@ settings = "settings.toml"
 affects_gameplay = true
 allow_ironman = "opt-in"
 allow_multiplayer = "opt-in"
+repository = "https://github.com/infinite-create/edg-expand-core"
+issues = "https://github.com/infinite-create/edg-expand-core/issues"
 
 [[dependencies]]
 id = "anvil-game"

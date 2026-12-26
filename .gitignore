@@ -1,7 +1,9 @@
-# Build & test outputs
+# Build, package & test outputs
 build/
+dist/
 out/
 tests/out/
+tests/scratch/
 *.obj
 *.o
 *.exe
@@ -12,13 +14,31 @@ tests/out/
 *.ilk
 *.iobj
 *.ipdb
+*.dmp
+*.zip
 
-# CMake / IDE
+# Local SDKs & private dev notes
+anvil-sdk*/
+_local/
+DEV_NOTES.md
+*.local.*
+
+# CMake / IDE / Tooling caches
 CMakeUserPresets.json
+compile_commands.json
+.cache/
 .vs/
 .vscode/
 .idea/
 *.code-workspace
+*.user
+*.suo
+*.ncb
+*.sdf
+*.opensdf
+**/__pycache__/
+*.pyc
+*.pyo
 
 # OS & temporary files
 .DS_Store

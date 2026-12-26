@@ -1,0 +1,58 @@
+name: 问题反馈（Bug Report）
+description: 报告 edg-expand-core 插件崩溃、符号验签失败、触发器/效果异常或 UI 显示问题
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: module
+    attributes:
+      label: 涉及模块
+      options:
+        - core（共享底座 / 启动加载）
+        - edg_mod_patcher
+        - edg_special_units
+        - edg_script_ext
+        - edg_power_rules
+        - edg_map_modes
+        - edg_engine_fixes
+        - edg_vanilla_fixes
+        - edg_building_actions
+        - edg_dynamic_flags
+        - edg_macro_actions
+        - 不确定
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: 环境版本
+      description: 请填写 EU4 版本、Anvil 版本、edg-expand-core 版本及启用的 Mod（如 EDG / EDG Expand / Mei）
+      placeholder: "EU4 1.37.5 Steam x64 / Anvil 1.29 / edg-expand-core 1.0.0 / EDG + EDG Expand"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: 现象描述
+      description: 清晰描述实际发生的现象以及你预期的行为。
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 启用模块 ...
+        2. 选择国家 ...
+        3. 执行操作 ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志（anvil.log / error.log / 崩溃转储摘要）
+      description: 请粘贴相关日志片段，注意移除私人本地路径信息。
+      render: text

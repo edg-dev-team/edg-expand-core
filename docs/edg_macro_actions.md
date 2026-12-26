@@ -147,7 +147,7 @@ edg_macro_page = {
 在 `EDG Expand` 中已内置完整的波希米亚发展度分配/集中宏编辑器配置：
 - 无头自定义按钮（24 个，3 项发展度 × 加/减 × 4 档位）：`common/custom_gui/EDG_EXPAND_BOHCustomGui.txt`
 - 宏页面配置：`edg_macro_actions/EDG_EXPAND_BOHMacroActions.txt`
-- 双目录中文源：`backup_localisation/EDG_EXPAND_macro_actions_l_english.yml`（已通过 `transcode_edg.py encode --write` 同步生成 `localisation/replace/EDG_EXPAND_macro_actions_l_english.yml`）
+- 双目录中文源：`backup_localisation/EDG_EXPAND_macro_actions_l_english.yml`（通过 `EDG Expand` 仓库内置的 `tools/transcode_mod.py encode --write` 同步生成 `localisation/replace/EDG_EXPAND_macro_actions_l_english.yml`）
 
 ---
 

@@ -334,14 +334,12 @@ EU4 1.37.5 原生宏展开器在处理双引号字符串（`"..."`）内部的 `
 
 ## 构建与校验
 
-```powershell
-# 1. 运行全量单元测试（含 edg_script_ext）
-py -3 plugins\edg_expand_core\tests\run_all_tests.py
+```bash
+# 1. 运行全量纯 C++20 单元测试（含 edg_script_ext）
+py -3 tests/run_all_tests.py
 
-# 2. 构建一体化插件并校验符号
-py -3 tools\build_plugin.py ^
-  --source plugins\edg_expand_core ^
-  --sdk downloads\anvil-sdk-v1.29-local ^
-  --exe "D:\steam\steamapps\common\Europa Universalis IV\eu4.exe" ^
-  --check-target edg_expand_core-check --fresh
+# 2. 使用离线 Anvil SDK 编译并校验符号（详见根目录 README.md）
+cmake --preset release -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" -DEU4_EXE="<path/to/eu4.exe>"
+cmake --build build --config Release --parallel
+cmake --build build --config Release --target edg_expand_core-check
 ```

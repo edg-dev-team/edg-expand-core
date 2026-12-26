@@ -1,6 +1,6 @@
 # EDG Expand Core 开发约定与防重复造轮子规范
 
-本文档约定 `edg-expand-core`（`plugins/edg_expand_core/`）的模块划分边界、共享底座复用清单、接口命名规范、安全红线与提交流程。新增或修改任何原生能力前，请先对照本约定。
+本文档约定 `edg-expand-core` 的模块划分边界、共享底座复用清单、接口命名规范、安全红线与提交流程。新增或修改任何原生能力前，请先对照本约定与根目录 [CONTRIBUTING.md](../CONTRIBUTING.md)。
 
 ---
 
@@ -97,7 +97,7 @@
 | --- | --- | --- | --- |
 | `plugins/edg_expand_core/translations/*.toml` | **仅限** Anvil 宿主菜单读取的 `plugin.toml` 与 `settings.toml` 文本 | `anvil check` 按英文原文精确匹配校验 | **严禁**塞入模块 UI 键（会导致 `anvil check` 硬报错） |
 | `plugins/edg_expand_core/i18n/{zh-Hans,en}.toml` | **全插件唯一 UI 文案真源**（按模块分节 `[macro]`、`[map]`、`[script]`、`[special_units]`、`[building]`、`[power_rules]`） | CMake 构建前自动运行 `tools/gen_i18n_header.py`，强校验中/英键集合与 `{占位符}` 完全一致，生成 `ui_i18n.gen.hpp` 内置兜底并随包拷贝 `i18n/` | **严禁**在 `src/modules/` 源码中硬编码中文或中英双语 UI 字符串；**严禁**使用外置 `printf`/`%s` 格式化串，一律用安全命名占位符 `{name}` + `format_i18n_template` |
-| `<Mod>/backup_localisation/*_l_english.yml` → `localisation/replace/*.yml` | 游戏内容文案、子模组覆写（`EDG_UI_<SECTION>_<KEY>` 或历史专属键 `EDG_MAP_*`/`EDG_DIP_UPKEEP_*`）与无 Mei 传统汉化双字节层 | 只编辑可读 UTF-8（带 BOM）源，改完运行 `transcode_edg.py encode --write` 生成 `replace/` | **严禁**手工编辑或正则处理 `replace/`；词条内禁多余空格、括号统一用英文半角 `()`、已有留空 key（`KEY:0 ""`）跳过不补 |
+| `<Mod>/backup_localisation/*_l_english.yml` → `localisation/replace/*.yml` | 游戏内容文案、子模组覆写（`EDG_UI_<SECTION>_<KEY>` 或历史专属键 `EDG_MAP_*`/`EDG_DIP_UPKEEP_*`）与无 Mei 传统汉化双字节层 | 只编辑可读 UTF-8（带 BOM）源，改完运行 `EDG Expand` 内置 `tools/transcode_mod.py encode --write` 生成 `replace/` | **严禁**手工编辑或正则处理 `replace/`；词条内禁多余空格、括号统一用英文半角 `()`、已有留空 key（`KEY:0 ""`）跳过不补 |
 
 > **日志边界**：写入 `anvil.log` 的开发者诊断日志（`host.info` / `host.warn`）保持简洁英文，**不**迁入 `i18n/`。
 
@@ -117,10 +117,11 @@
 1. 在 `i18n/zh-Hans.toml` 与 `i18n/en.toml` 对应模块分节（如 `[macro]`、`[map]`）成对新增或修改键（占位符名称两边必须完全一致）。
 2. 在 C++ 中通过编译期强类型常量 `edg::core::i18n_key::<section>_<key>` 引用，不再手写字面量。
 3. 正常编译（CMake 自动执行 `tools/gen_i18n_header.py` 校验对齐并刷新 `ui_i18n.gen.hpp` 与 `build/plugin/edg-expand-core/i18n/`）；若仅润色现有译文且无需更新内置兜底，可直接修改游戏目录 `anvil/plugins/edg-expand-core/i18n/zh-Hans.toml` 并在局内点击「重载配置」实时预览。
-4. Mod 侧本地化同步与体检命令（来自 `edg-project`）：
+4. 配套 Mod（`EDG Expand`）侧本地化同步与体检命令：
    ```bash
-   py -3 "C:/Users/INFINITE/.agents/skills/edg-project/scripts/transcode_edg.py" encode --mod "<Mod根目录>" --write
-   py -3 "C:/Users/INFINITE/.agents/skills/edg-project/scripts/check_edg.py" loc --mod "<Mod根目录>" --full
+   # 在 EDG Expand 仓库根目录执行
+   py -3 tools/transcode_mod.py encode --write
+   py -3 tools/check_mod.py loc --full
    ```
 
 ---
@@ -136,23 +137,28 @@
    - **色码单字节**：`/utf-8` 源码下直接写入 EU4 文本的色码必须写 `"\xA7Y"` / `"\xA7G"` / `"\xA7R"` / `"\xA7!"`，严禁写 `"§Y"`。
    - **挂起响应**：每个玩法模块必须订阅 `ANVIL_EVENT_SUSPENDED` / `ANVIL_EVENT_RESUMED`，并把模块挂起原子标志传给 `EffectSpec::module_suspended` 与自身 Hook 管理器。
    - **只读模块纪律**：`affects_gameplay = false` 的模块严禁写入任何游戏状态内存或注册修改游戏状态的 Effect。
-3. **符号表红线（开源无版权字节原则）**
+3. **游戏代码与符号边界（开源无版权字节原则）**
    - 合并新增符号到统一 `symbols.toml` 时先检索是否已存在同地址/同语义符号，禁止重复定义。
-   - 开源提交前必须使用 `symbols-to-digest.py` 消除原始游戏字节并刷新 `symbols.lock`。
+   - **零原始游戏字节**：本仓库不包含 `eu4.exe` 的任何机器码字节；开发期可临时使用 `bytes = "..."`，但提交 PR 前必须使用 Anvil SDK 自带的 `tools/symbols-to-digest.py` 转为 `sha256` + `size` + `is = ...` 并刷新 `symbols.lock`（CI 会自动拦截 `bytes =` 残留）。
+   - **游戏符号命名边界**：本仓库不收录来自 `eu4.exe` 调试符号（debug symbols）的名称；对游戏内部函数、类与字段，除 `eu4.exe` 自身公开输出（RTTI、日志或断言文本）外，一律按地址与功能语义命名。
+   - **零外部代码加载与不可信输入**：严禁加载插件目录外可执行代码/脚本字节码；从 Mod 目录读取的所有 `.txt`/`.tga`/`.dds`/`.toml` 一律视作不可信数据做边界校验。
 
 ---
 
 ## 五、变更验收标准（每次改动必跑）
 
 ```bash
-# 1) 跑全量纯 C++20 单元测试（要求 100% PASS）
-py -3 plugins\edg_expand_core\tests\run_all_tests.py
+# 1) 跑全量纯 C++20 单元测试（要求 100% PASS，无需 Anvil SDK 或 eu4.exe）
+py -3 tests/run_all_tests.py
 
-# 2) 编译 DLL 并跑 anvil check（要求 MSVC /W4 零警告、anvil check 零警告）
-py -3 tools\build_plugin.py --source plugins\edg_expand_core --sdk downloads\anvil-sdk-v1.29-local --exe "D:\game\steam\steamapps\common\Europa Universalis IV\eu4.exe" --check-target edg_expand_core-check --fresh
+# 2) 使用离线 Anvil SDK 编译 DLL 并跑 anvil check（MSVC /W4 零警告、anvil check 零警告）
+cmake --preset release \
+  -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" \
+  -DEU4_EXE="<path/to/Europa Universalis IV/eu4.exe>"
+cmake --build build --config Release --parallel
+cmake --build build --config Release --target edg_expand_core-check
 
-# 3) 部署并跑游戏全量推演校验（务必使用 1.29 anvil.exe，确认无符号冲突与加载异常）
-py -3 tools\install_plugin.py --game "D:\game\steam\steamapps\common\Europa Universalis IV" remove --id edg-expand-core
-py -3 tools\install_plugin.py --game "D:\game\steam\steamapps\common\Europa Universalis IV" install --src plugins\edg_expand_core\build\plugin\edg-expand-core
-py -3 tools\anvil_check.py --anvil downloads\anvil-sdk-v1.29-local\bin\anvil.exe game --game "D:\game\steam\steamapps\common\Europa Universalis IV" --user-dir _userdir_vanilla --format json
+# 3) （本机实机验证）将 build/plugin/edg-expand-core/ 部署至 <EU4>/anvil/plugins/edg-expand-core/
+#    并使用 SDK 自带 anvil.exe 执行游戏启动推演校验，确认无符号冲突或加载异常：
+"<path/to/anvil-sdk>/bin/anvil.exe" game --game "<path/to/Europa Universalis IV>" --format json
 ```
