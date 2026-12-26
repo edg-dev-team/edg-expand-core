@@ -50,6 +50,26 @@ ImVec4 scale_color(ImVec4 c, float factor) noexcept {
                   c.w);
 }
 
+// Draws a single frame of an EU4 GFX sprite inline at `target_h` (preserving frame aspect ratio).
+bool draw_ui_icon_inline(std::string_view sprite_name, float target_h, int frame = 0,
+                         ImVec4 tint = ImVec4(1.0f, 1.0f, 1.0f, 1.0f)) {
+    if (sprite_name.empty()) return false;
+    const UiIconTexture ico = resolve_ui_icon_texture(sprite_name);
+    if (!ico.ready || ico.tex_id == 0 || ico.width <= 0 || ico.height <= 0) return false;
+
+    const int frames = std::max(1, ico.num_frames);
+    const int f = std::clamp(frame, 0, frames - 1);
+    const float u0 = static_cast<float>(f) / static_cast<float>(frames);
+    const float u1 = static_cast<float>(f + 1) / static_cast<float>(frames);
+    const float frame_w = static_cast<float>(ico.width) / static_cast<float>(frames);
+    const float draw_h = std::max(8.0f, std::round(target_h));
+    const float draw_w = std::max(8.0f, std::round(draw_h * (frame_w / static_cast<float>(ico.height))));
+
+    ImGui::ImageWithBg(static_cast<ImTextureID>(ico.tex_id), ImVec2(draw_w, draw_h),
+                       ImVec2(u0, 0.0f), ImVec2(u1, 1.0f), ImVec4(0.0f, 0.0f, 0.0f, 0.0f), tint);
+    return true;
+}
+
 void draw_colored_text_wrapped(const std::string& text, bool zh) {
     if (text.empty()) return;
     const auto tokens = edg::core::parse_eu4_rich_text(text);
@@ -217,17 +237,27 @@ void draw_map_paint_hud(const RenderSnapshot& snap) {
 void draw_header_stats(const RenderSnapshot& snap, const edg_macro::PageSnapshot& pdata,
                        std::size_t filtered_count, std::size_t ready_count) {
     const bool zh = snap.chinese_ui;
+    const float line_h = ImGui::GetTextLineHeight();
     if (!pdata.stats.empty()) {
         for (std::size_t i = 0; i < pdata.stats.size(); ++i) {
             const auto& st = pdata.stats[i];
             if (i > 0) ImGui::SameLine(0.0f, 10.0f);
+            if (!st.icon.empty()) {
+                const float y_off = (st.max_value > 0) ? (ImGui::GetStyle().FramePadding.y * 0.6f) : 0.0f;
+                const float cur_y = ImGui::GetCursorPosY();
+                if (y_off > 0.0f) ImGui::SetCursorPosY(cur_y + y_off);
+                if (draw_ui_icon_inline(st.icon, line_h * 1.05f)) {
+                    ImGui::SameLine(0.0f, 3.0f);
+                }
+                if (y_off > 0.0f) ImGui::SetCursorPosY(cur_y);
+            }
             const double val = static_cast<double>(st.value_milli) / 1000.0;
             char val_buf[64]{};
             if (st.max_value > 0) {
                 std::snprintf(val_buf, sizeof(val_buf), "%s: %.0f / %d", st.label.c_str(), val, st.max_value);
                 const float frac = std::clamp(static_cast<float>(val) / static_cast<float>(st.max_value), 0.0f, 1.0f);
                 ImGui::PushStyleColor(ImGuiCol_PlotHistogram, rgb_to_vec4(st.color, 0.85f));
-                ImGui::ProgressBar(frac, ImVec2(168.0f, 0.0f), val_buf);
+                ImGui::ProgressBar(frac, ImVec2(158.0f, 0.0f), val_buf);
                 ImGui::PopStyleColor();
             } else {
                 if (st.value_milli % 1000 == 0) {
@@ -309,25 +339,56 @@ void draw_macro_allocator(const RenderSnapshot& snap, const UiPageMeta& page,
         }
         if (is_off) ImGui::PopStyleColor();
 
+        std::string prev_paint_group;
+        const float paint_ico_sz = std::clamp(std::round(ImGui::GetTextLineHeight() * 1.25f), 18.0f, 26.0f);
         for (const auto& a : page.row_actions) {
             if (!a.allow_map_paint) continue;
-            ImGui::SameLine();
-            const bool armed = snap.map_paint_armed && snap.map_paint_action_id == a.id;
-            const ImVec4 base_col = rgb_to_vec4(a.color, armed ? 1.0f : 0.48f);
-            ImGui::PushStyleColor(ImGuiCol_Button, base_col);
-            ImGui::PushStyleColor(ImGuiCol_ButtonHovered, scale_color(rgb_to_vec4(a.color, 0.95f), 1.12f));
-            if (armed) {
-                ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.92f, 0.55f, 1.0f));
+            if (!prev_paint_group.empty() && a.group != prev_paint_group) {
+                ImGui::SameLine(0.0f, 10.0f);
+            } else {
+                ImGui::SameLine(0.0f, 4.0f);
             }
-            if (ImGui::Button((a.short_label + "##paint_" + a.id).c_str())) {
+            prev_paint_group = a.group;
+
+            const bool armed = snap.map_paint_armed && snap.map_paint_action_id == a.id;
+            const UiIconTexture ico = !a.icon.empty() ? resolve_ui_icon_texture(a.icon) : UiIconTexture{};
+            const bool use_icon = (ico.ready && ico.tex_id != 0 && ico.width > 0 && ico.height > 0);
+
+            bool clicked = false;
+            if (use_icon) {
+                const ImVec4 btn_bg = armed ? rgb_to_vec4(a.color, 0.55f) : ImVec4(0.16f, 0.13f, 0.09f, 0.90f);
+                const ImVec4 btn_hov = rgb_to_vec4(a.color, 0.45f);
+                const ImVec4 tint = armed ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f) : ImVec4(0.86f, 0.84f, 0.80f, 0.92f);
+                ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 2.0f));
+                ImGui::PushStyleColor(ImGuiCol_Button, btn_bg);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, btn_hov);
+                if (armed) ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.90f, 0.45f, 1.0f));
+                const float frames = static_cast<float>(std::max(1, ico.num_frames));
+                clicked = ImGui::ImageButton(("##paint_" + a.id).c_str(), static_cast<ImTextureID>(ico.tex_id),
+                                             ImVec2(paint_ico_sz, paint_ico_sz), ImVec2(0.0f, 0.0f),
+                                             ImVec2(1.0f / frames, 1.0f), ImVec4(0.0f, 0.0f, 0.0f, 0.0f), tint);
+                if (armed) ImGui::PopStyleColor();
+                ImGui::PopStyleColor(2);
+                ImGui::PopStyleVar();
+            } else {
+                const ImVec4 base_col = rgb_to_vec4(a.color, armed ? 1.0f : 0.48f);
+                ImGui::PushStyleColor(ImGuiCol_Button, base_col);
+                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, scale_color(rgb_to_vec4(a.color, 0.95f), 1.12f));
+                if (armed) {
+                    ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1.0f, 0.92f, 0.55f, 1.0f));
+                }
+                clicked = ImGui::Button((a.short_label + "##paint_" + a.id).c_str());
+                if (armed) ImGui::PopStyleColor();
+                ImGui::PopStyleColor(2);
+            }
+
+            if (clicked) {
                 if (armed) {
                     s.push_intent(UiIntent{UiIntentKind::DisarmMapPaint, {}, {}, {}, 0, {}});
                 } else {
                     s.push_intent(UiIntent{UiIntentKind::ArmMapPaint, page.id, a.id, snap.selected_tier_id, 0, {}});
                 }
             }
-            if (armed) ImGui::PopStyleColor();
-            ImGui::PopStyleColor(2);
             if (ImGui::IsItemHovered()) {
                 ImGui::SetTooltip(zh ? "武装地图左键刷省：%s\n开启后地图将自动高亮可执行省份，左键地图直接施放，右键或 ESC 退出。"
                                      : "Arm world-map left-click paint: %s\nHighlights eligible provinces on the map; LMB applies, RMB/ESC cancels.",
@@ -441,8 +502,23 @@ void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
         ImGui::EndCombo();
     }
 
-    ImGui::SameLine();
-    ImGui::Checkbox(zh ? "仅可执行" : "Ready Only", &g_ui.filter.only_any_ready);
+    const float flt_ico_h = ImGui::GetTextLineHeight();
+    auto draw_filter_icon_checkbox = [&](std::string_view icon_name, const std::string& label, const char* id_suffix,
+                                         bool& value) {
+        ImGui::SameLine(0.0f, 8.0f);
+        if (!icon_name.empty()) {
+            const float cur_y = ImGui::GetCursorPosY();
+            ImGui::SetCursorPosY(cur_y + ImGui::GetStyle().FramePadding.y * 0.7f);
+            if (draw_ui_icon_inline(icon_name, flt_ico_h)) {
+                ImGui::SameLine(0.0f, 3.0f);
+            }
+            ImGui::SetCursorPosY(cur_y);
+        }
+        ImGui::Checkbox((label + id_suffix).c_str(), &value);
+    };
+
+    draw_filter_icon_checkbox("GFX_text_yes", zh ? "仅可执行" : "Ready Only", "##only_ready",
+                              g_ui.filter.only_any_ready);
 
     if (g_ui.filter.quick_filter_on.size() != page.quick_filters.size()) {
         g_ui.filter.quick_filter_on.assign(page.quick_filters.size(), false);
@@ -451,11 +527,10 @@ void draw_filter_bar(const RenderSnapshot& snap, const UiPageMeta& page,
         }
     }
     for (std::size_t i = 0; i < page.quick_filters.size(); ++i) {
-        ImGui::SameLine();
         bool v = g_ui.filter.quick_filter_on[i];
-        if (ImGui::Checkbox((page.quick_filters[i].label + "##qf_" + page.quick_filters[i].id).c_str(), &v)) {
-            g_ui.filter.quick_filter_on[i] = v;
-        }
+        const std::string id_sfx = "##qf_" + page.quick_filters[i].id;
+        draw_filter_icon_checkbox(page.quick_filters[i].icon, page.quick_filters[i].label, id_sfx.c_str(), v);
+        g_ui.filter.quick_filter_on[i] = v;
     }
 
     ImGui::SameLine(0.0f, 12.0f);
@@ -498,18 +573,18 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
         ImGuiTableColumnFlags cflags = ImGuiTableColumnFlags_None;
         float width = 56.0f;
         switch (c.kind) {
-            case edg_macro::MacroColumnKind::Province: width = 128.0f; break;
-            case edg_macro::MacroColumnKind::Area: width = 112.0f; break;
-            case edg_macro::MacroColumnKind::TradeGood: width = 76.0f; break;
-            case edg_macro::MacroColumnKind::Religion: width = 76.0f; break;
-            case edg_macro::MacroColumnKind::Culture: width = 76.0f; break;
+            case edg_macro::MacroColumnKind::Province: width = 124.0f; break;
+            case edg_macro::MacroColumnKind::Area: width = 104.0f; break;
+            case edg_macro::MacroColumnKind::TradeGood: width = 42.0f; break;
+            case edg_macro::MacroColumnKind::Religion: width = 72.0f; break;
+            case edg_macro::MacroColumnKind::Culture: width = 74.0f; break;
             case edg_macro::MacroColumnKind::BaseTax:
             case edg_macro::MacroColumnKind::BaseProduction:
-            case edg_macro::MacroColumnKind::BaseManpower: width = 42.0f; break;
-            case edg_macro::MacroColumnKind::Development: width = 50.0f; break;
+            case edg_macro::MacroColumnKind::BaseManpower: width = 40.0f; break;
+            case edg_macro::MacroColumnKind::Development: width = 52.0f; break;
             case edg_macro::MacroColumnKind::Autonomy:
             case edg_macro::MacroColumnKind::Devastation: width = 52.0f; break;
-            case edg_macro::MacroColumnKind::Core: width = 54.0f; break;
+            case edg_macro::MacroColumnKind::Core: width = 48.0f; break;
             default: width = 62.0f; break;
         }
         if (c.kind == page.default_sort_col) {
@@ -520,9 +595,58 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                                 static_cast<ImGuiID>(ci + 1));
     }
 
-    ImGui::TableSetupColumn(zh ? "操作（+ 与 - 同时常驻）" : "Actions",
+    ImGui::TableSetupColumn(zh ? "操作" : "Actions",
                             ImGuiTableColumnFlags_NoSort | ImGuiTableColumnFlags_WidthStretch);
-    ImGui::TableHeadersRow();
+
+    // Custom header row: renders native EU4 GFX_sort_* icons inside ImGui sortable headers
+    // while keeping click-to-sort, sort triangles, resize, reorder, and right-click visibility intact.
+    ImGui::TableNextRow(ImGuiTableRowFlags_Headers);
+    if (ImGui::TableSetColumnIndex(0)) {
+        ImGui::TableHeader("##chk_hdr");
+    }
+
+    const ImGuiTableSortSpecs* cur_specs = ImGui::TableGetSortSpecs();
+    const ImGuiID sorted_col_uid =
+        (cur_specs != nullptr && cur_specs->SpecsCount > 0) ? cur_specs->Specs[0].ColumnUserID : 0;
+
+    for (std::size_t ci = 0; ci < page.columns.size(); ++ci) {
+        if (!ImGui::TableSetColumnIndex(static_cast<int>(ci + 1))) continue;
+        const std::string& hdr = (ci < page.column_headers.size() && !page.column_headers[ci].empty())
+                                     ? page.column_headers[ci]
+                                     : "Col";
+        const std::string& ico_name = (ci < page.column_icons.size()) ? page.column_icons[ci] : std::string();
+        const UiIconTexture ico = !ico_name.empty() ? resolve_ui_icon_texture(ico_name) : UiIconTexture{};
+        if (ico.ready && ico.tex_id != 0 && ico.width > 0 && ico.height > 0) {
+            ImGui::PushID(static_cast<int>(ci));
+            ImGui::TableHeader("##ico_hdr");
+            const ImVec2 rmin = ImGui::GetItemRectMin();
+            const ImVec2 rmax = ImGui::GetItemRectMax();
+            const bool is_sorted = (sorted_col_uid == static_cast<ImGuiID>(ci + 1));
+            const float avail_w = std::max(8.0f, (rmax.x - rmin.x) - (is_sorted ? 12.0f : 2.0f));
+            const float avail_h = std::max(12.0f, rmax.y - rmin.y);
+            const float frames = static_cast<float>(std::max(1, ico.num_frames));
+            const float frame_w = static_cast<float>(ico.width) / frames;
+            const float frame_h = static_cast<float>(ico.height);
+            const float scale = std::min(std::min(avail_w / frame_w, (avail_h + 2.0f) / frame_h), 1.0f);
+            const float draw_w = std::round(frame_w * scale);
+            const float draw_h = std::round(frame_h * scale);
+            const float x0 = std::round(rmin.x + (avail_w - draw_w) * 0.5f);
+            const float y0 = std::round(rmin.y + (avail_h - draw_h) * 0.5f);
+            ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(ico.tex_id), ImVec2(x0, y0),
+                                                 ImVec2(x0 + draw_w, y0 + draw_h), ImVec2(0.0f, 0.0f),
+                                                 ImVec2(1.0f / frames, 1.0f));
+            if (ImGui::IsItemHovered()) {
+                ImGui::SetTooltip("%s", hdr.c_str());
+            }
+            ImGui::PopID();
+        } else {
+            ImGui::TableHeader(hdr.c_str());
+        }
+    }
+
+    if (ImGui::TableSetColumnIndex(total_cols - 1)) {
+        ImGui::TableHeader(zh ? "操作" : "Actions");
+    }
 
     // Sync ImGui header click sort into local sort state
     if (ImGuiTableSortSpecs* specs = ImGui::TableGetSortSpecs()) {
@@ -560,10 +684,15 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
             }
 
             // Configured data columns
+            const float row_line_h = ImGui::GetTextLineHeight();
+            const float tg_icon_sz = std::clamp(std::round(row_line_h * 1.25f), 18.0f, 24.0f);
             std::size_t var_ord = 0;
             for (std::size_t ci = 0; ci < page.columns.size(); ++ci) {
                 ImGui::TableSetColumnIndex(static_cast<int>(ci + 1));
                 const auto& c = page.columns[ci];
+                if (c.kind != edg_macro::MacroColumnKind::TradeGood) {
+                    ImGui::AlignTextToFramePadding();
+                }
                 switch (c.kind) {
                     case edg_macro::MacroColumnKind::Province:
                         ImGui::TextUnformatted(row.name.c_str());
@@ -578,9 +707,22 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                     case edg_macro::MacroColumnKind::Area:
                         ImGui::TextUnformatted(row.area_name.c_str());
                         break;
-                    case edg_macro::MacroColumnKind::TradeGood:
-                        ImGui::TextUnformatted(row.trade_good.c_str());
+                    case edg_macro::MacroColumnKind::TradeGood: {
+                        const float col_w = ImGui::GetContentRegionAvail().x;
+                        if (col_w > tg_icon_sz) {
+                            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::round((col_w - tg_icon_sz) * 0.5f));
+                        }
+                        if (row.trade_good_frame >= 0 &&
+                            draw_ui_icon_inline("GFX_resource_icon_small", tg_icon_sz, row.trade_good_frame)) {
+                            if (ImGui::IsItemHovered() && !row.trade_good.empty()) {
+                                ImGui::SetTooltip("%s", row.trade_good.c_str());
+                            }
+                        } else {
+                            ImGui::AlignTextToFramePadding();
+                            ImGui::TextUnformatted(row.trade_good.c_str());
+                        }
                         break;
+                    }
                     case edg_macro::MacroColumnKind::BaseTax:
                         ImGui::Text("%d", row.base_tax);
                         break;
@@ -627,8 +769,9 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                 }
             }
 
-            // Final column: Action buttons (+ and - simultaneously!)
+            // Final column: Action buttons (native icon buttons when `icon` is configured, text fallback otherwise)
             ImGui::TableSetColumnIndex(total_cols - 1);
+            const float btn_ico_sz = std::clamp(std::round(row_line_h * 1.30f), 18.0f, 26.0f);
             std::string prev_group;
             for (std::size_t ai = 0; ai < page.row_actions.size(); ++ai) {
                 const auto& act = page.row_actions[ai];
@@ -643,23 +786,45 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                 const bool is_ready = (avail == edg_macro::ActionAvailability::Ready);
                 const bool is_blocked = (avail == edg_macro::ActionAvailability::Blocked);
 
-                ImVec4 bg = rgb_to_vec4(act.color, is_ready ? 0.80f : (is_blocked ? 0.22f : 0.10f));
-                ImVec4 hov = scale_color(rgb_to_vec4(act.color, is_ready ? 0.96f : 0.28f), 1.12f);
-                ImVec4 act_col = scale_color(rgb_to_vec4(act.color, 1.0f), 0.90f);
+                const UiIconTexture ico = !act.icon.empty() ? resolve_ui_icon_texture(act.icon) : UiIconTexture{};
+                const bool use_icon = (ico.ready && ico.tex_id != 0 && ico.width > 0 && ico.height > 0);
 
-                ImGui::PushStyleColor(ImGuiCol_Button, bg);
-                ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hov);
-                ImGui::PushStyleColor(ImGuiCol_ButtonActive, act_col);
-                if (!is_ready) {
-                    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.52f, 0.46f, 0.80f));
-                }
-
+                bool clicked = false;
                 ImGui::PushID(static_cast<int>(ai));
-                const bool clicked = ImGui::SmallButton(act.short_label.c_str());
-                ImGui::PopID();
+                if (use_icon) {
+                    const ImVec4 bg = is_ready ? ImVec4(0.18f, 0.14f, 0.10f, 0.90f)
+                                               : ImVec4(0.10f, 0.08f, 0.06f, 0.65f);
+                    const ImVec4 hov = is_ready ? rgb_to_vec4(act.color, 0.42f) : ImVec4(0.15f, 0.12f, 0.09f, 0.75f);
+                    const ImVec4 act_col = is_ready ? rgb_to_vec4(act.color, 0.65f) : bg;
+                    const ImVec4 tint = is_ready ? ImVec4(1.0f, 1.0f, 1.0f, 1.0f)
+                                                 : (is_blocked ? ImVec4(0.42f, 0.40f, 0.38f, 0.72f)
+                                                               : ImVec4(0.24f, 0.23f, 0.22f, 0.45f));
+                    const float frames = static_cast<float>(std::max(1, ico.num_frames));
+                    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(2.0f, 1.5f));
+                    ImGui::PushStyleColor(ImGuiCol_Button, bg);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hov);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, act_col);
+                    clicked = ImGui::ImageButton("##act_ico", static_cast<ImTextureID>(ico.tex_id),
+                                                 ImVec2(btn_ico_sz, btn_ico_sz), ImVec2(0.0f, 0.0f),
+                                                 ImVec2(1.0f / frames, 1.0f), ImVec4(0.0f, 0.0f, 0.0f, 0.0f), tint);
+                    ImGui::PopStyleColor(3);
+                    ImGui::PopStyleVar();
+                } else {
+                    ImVec4 bg = rgb_to_vec4(act.color, is_ready ? 0.80f : (is_blocked ? 0.22f : 0.10f));
+                    ImVec4 hov = scale_color(rgb_to_vec4(act.color, is_ready ? 0.96f : 0.28f), 1.12f);
+                    ImVec4 act_col = scale_color(rgb_to_vec4(act.color, 1.0f), 0.90f);
 
-                if (!is_ready) ImGui::PopStyleColor();
-                ImGui::PopStyleColor(3);
+                    ImGui::PushStyleColor(ImGuiCol_Button, bg);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hov);
+                    ImGui::PushStyleColor(ImGuiCol_ButtonActive, act_col);
+                    if (!is_ready) {
+                        ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.55f, 0.52f, 0.46f, 0.80f));
+                    }
+                    clicked = ImGui::SmallButton(act.short_label.c_str());
+                    if (!is_ready) ImGui::PopStyleColor();
+                    ImGui::PopStyleColor(3);
+                }
+                ImGui::PopID();
 
                 if (clicked && is_ready) {
                     s.push_intent(UiIntent{UiIntentKind::ExecuteRowAction, page.id, act.id, snap.selected_tier_id,

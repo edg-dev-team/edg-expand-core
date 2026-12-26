@@ -26,6 +26,7 @@ struct UiActionMeta {
     std::string group;
     std::string label;
     std::string short_label;
+    std::string icon;
     std::uint32_t color = 0x4BA86Au;
     bool allow_map_paint = true;
     bool allow_batch = true;
@@ -39,6 +40,7 @@ struct UiTierMeta {
 struct UiToolbarMeta {
     std::string id;
     std::string label;
+    std::string icon;
     std::uint32_t color = 0x8F7648u;
     bool available = true;
 };
@@ -46,6 +48,7 @@ struct UiToolbarMeta {
 struct UiQuickFilterMeta {
     std::string id;
     std::string label;
+    std::string icon;
     bool default_on = false;
 };
 
@@ -54,6 +57,7 @@ struct UiPageMeta {
     std::string title;
     std::vector<edg_macro::MacroColumnSpec> columns;
     std::vector<std::string> column_headers;
+    std::vector<std::string> column_icons;
     std::vector<UiTierMeta> tiers;
     std::vector<UiToolbarMeta> toolbar_actions;
     std::vector<UiQuickFilterMeta> quick_filters;

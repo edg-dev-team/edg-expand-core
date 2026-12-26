@@ -121,9 +121,11 @@ std::string g_last_status_banner;
 // Localisation cache (cleared on session change / reload)
 std::unordered_map<std::string, std::string> g_loc_utf8_cache;
 
-// Lazily-built EU4 interface/*.gfx sprite index (main thread only, PhysFS VFS)
+// Lazily-built EU4 interface/*.gfx sprite index & common/tradegoods frame index (main thread only)
 bool g_gfx_index_loaded = false;
 std::unordered_map<std::string, GfxSpriteEntry> g_gfx_sprites;
+bool g_tradegoods_loaded = false;
+std::unordered_map<std::string, std::int32_t> g_tradegood_frames;
 
 bool physfs_read_file_bytes(const char* vfs_path, std::vector<std::uint8_t>& out) {
     out.clear();
@@ -206,6 +208,68 @@ void ensure_gfx_sprite_index_loaded() {
         g_host.info("edg_macro_actions: indexed {} interface/*.gfx sprite definitions for inline icons",
                     g_gfx_sprites.size());
     }
+}
+
+void ensure_tradegoods_index_loaded() {
+    if (g_tradegoods_loaded || !g_game_ready) return;
+    g_tradegoods_loaded = true;
+    g_tradegood_frames.clear();
+    auto enum_fn = g_host.function(sym::physfs_enumerate_files);
+    auto free_fn = g_host.function(sym::physfs_free_list);
+    if (!enum_fn || !free_fn) return;
+
+    char** list = enum_fn("common/tradegoods");
+    if (list == nullptr) return;
+    std::vector<std::string> files;
+    for (char** p = list; *p != nullptr; ++p) {
+        const std::string name(*p);
+        const std::string low = ascii_lower(name);
+        if (low.size() >= 4 && low.ends_with(".txt")) files.push_back(name);
+    }
+    free_fn(list);
+    std::sort(files.begin(), files.end(), [](const std::string& a, const std::string& b) {
+        return ascii_lower(a) < ascii_lower(b);
+    });
+
+    std::int32_t next_idx = 0;
+    std::vector<std::uint8_t> bytes;
+    for (const auto& f : files) {
+        const std::string full = "common/tradegoods/" + f;
+        if (physfs_read_file_bytes(full.c_str(), bytes) && !bytes.empty()) {
+            const std::string_view sv(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+            parse_tradegoods_order(sv, g_tradegood_frames, next_idx);
+        }
+    }
+    if (detail::shared().debug_log.load(std::memory_order_relaxed)) {
+        g_host.info("edg_macro_actions: indexed {} trade goods for GFX_resource_icon_small", g_tradegood_frames.size());
+    }
+}
+
+std::string default_column_icon(const MacroColumnSpec& col) {
+    if (!col.icon.empty()) return col.icon;
+    switch (col.kind) {
+        case MacroColumnKind::TradeGood: return "GFX_sort_goods";
+        case MacroColumnKind::BaseTax: return "GFX_sort_macro_tax";
+        case MacroColumnKind::BaseProduction: return "GFX_sort_macro_production";
+        case MacroColumnKind::BaseManpower: return "GFX_sort_macro_manpower";
+        case MacroColumnKind::Development: return "GFX_sort_total_s";
+        case MacroColumnKind::Autonomy: return "GFX_sort_autonomy_s";
+        case MacroColumnKind::Devastation: return "GFX_sort_state_devastation";
+        case MacroColumnKind::Core: return "GFX_sort_state_core";
+        case MacroColumnKind::Religion: return "GFX_sort_state_religion";
+        default: return {};
+    }
+}
+
+std::string default_header_stat_icon(const MacroHeaderStat& hs) {
+    if (!hs.icon.empty()) return hs.icon;
+    const std::string low = ascii_lower(trim_ascii_view(hs.source));
+    if (low == "adm_power" || low == "adm") return "GFX_text_adm";
+    if (low == "dip_power" || low == "dip") return "GFX_text_dip";
+    if (low == "mil_power" || low == "mil") return "GFX_text_mil";
+    if (low == "treasury" || low == "ducats" || low == "gold") return "GFX_icon_font_gold";
+    if (low == "manpower") return "GFX_text_icon_manpower_in_text";
+    return {};
 }
 
 bool read_texture_with_ext_fallback(const std::string& vfs_path, std::vector<std::uint8_t>& out) {
@@ -920,7 +984,11 @@ void publish_render_snapshot(bool full_rows) {
         meta.title = loc_utf8(cp.def.title_key, cp.def.title_fallback, cp.def.title_fallback.empty() ? cp.def.id : cp.def.title_fallback);
         meta.columns = cp.def.columns;
         meta.column_headers.reserve(cp.def.columns.size());
-        for (const auto& c : cp.def.columns) meta.column_headers.push_back(default_column_header(c));
+        meta.column_icons.reserve(cp.def.columns.size());
+        for (const auto& c : cp.def.columns) {
+            meta.column_headers.push_back(default_column_header(c));
+            meta.column_icons.push_back(default_column_icon(c));
+        }
         meta.default_sort_col = cp.def.default_sort_column;
         meta.default_sort_desc = cp.def.default_sort_descending;
 
@@ -934,11 +1002,11 @@ void publish_render_snapshot(bool full_rows) {
                         eval_custom_button_trigger(bptr, player_u64, -1);
             }
             meta.toolbar_actions.push_back(UiToolbarMeta{
-                tb.id, loc_utf8(tb.label_key, tb.label, tb.label.empty() ? tb.id : tb.label), tb.color, avail});
+                tb.id, loc_utf8(tb.label_key, tb.label, tb.label.empty() ? tb.id : tb.label), tb.icon, tb.color, avail});
         }
         for (const auto& qf : cp.def.quick_filters) {
             meta.quick_filters.push_back(UiQuickFilterMeta{
-                qf.id, loc_utf8(qf.label_key, qf.label, qf.label.empty() ? qf.id : qf.label), qf.default_on});
+                qf.id, loc_utf8(qf.label_key, qf.label, qf.label.empty() ? qf.id : qf.label), qf.icon, qf.default_on});
         }
         for (const auto& a : cp.def.row_actions) {
             const std::string lbl = loc_utf8(a.label_key, a.label.empty() ? a.short_label : a.label,
@@ -946,7 +1014,7 @@ void publish_render_snapshot(bool full_rows) {
             const std::string slbl = !a.short_label_key.empty()
                                          ? loc_utf8(a.short_label_key, a.short_label, a.short_label.empty() ? lbl : a.short_label)
                                          : (a.short_label.empty() ? lbl : a.short_label);
-            meta.row_actions.push_back(UiActionMeta{a.id, a.group, lbl, slbl, a.color, a.allow_map_paint, a.allow_batch});
+            meta.row_actions.push_back(UiActionMeta{a.id, a.group, lbl, slbl, a.icon, a.color, a.allow_map_paint, a.allow_batch});
         }
         snap->active_pages.push_back(std::move(meta));
     }
@@ -1003,6 +1071,23 @@ void publish_render_snapshot(bool full_rows) {
     }
 
     // 2. Build header stats & full province table snapshot for cur_page
+    ensure_tradegoods_index_loaded();
+    ensure_icon_decoded_main_thread("GFX_resource_icon_small");
+    ensure_icon_decoded_main_thread("GFX_text_yes");
+    for (const auto& c : cur_page->def.columns) {
+        const std::string ico = default_column_icon(c);
+        if (!ico.empty()) ensure_icon_decoded_main_thread(ico);
+    }
+    for (const auto& qf : cur_page->def.quick_filters) {
+        if (!qf.icon.empty()) ensure_icon_decoded_main_thread(qf.icon);
+    }
+    for (const auto& tb : cur_page->def.toolbar_actions) {
+        if (!tb.icon.empty()) ensure_icon_decoded_main_thread(tb.icon);
+    }
+    for (const auto& a : cur_page->def.row_actions) {
+        if (!a.icon.empty()) ensure_icon_decoded_main_thread(a.icon);
+    }
+
     PageSnapshot& pdata = snap->active_page_data;
     pdata.page_id = cur_page->def.id;
     pdata.title = loc_utf8(cur_page->def.title_key, cur_page->def.title_fallback, cur_page->def.id);
@@ -1012,6 +1097,8 @@ void publish_render_snapshot(bool full_rows) {
     for (const auto& hs : cur_page->def.header_stats) {
         HeaderStatSnapshot out;
         out.label = loc_utf8(hs.label_key, hs.label_fallback, hs.label_fallback.empty() ? hs.source : hs.label_fallback);
+        out.icon = default_header_stat_icon(hs);
+        if (!out.icon.empty()) ensure_icon_decoded_main_thread(out.icon);
         out.max_value = hs.max_value;
         out.color = hs.color;
         out.available = read_header_stat_milli(player_country, hs.source, out.value_milli);
@@ -1098,6 +1185,10 @@ void publish_render_snapshot(bool full_rows) {
 
         const std::string tg_key = world_province_key_str(pid, ANVIL_GAME_KEY_TRADE_GOODS);
         row.trade_good = tg_key.empty() ? std::string() : loc_utf8(tg_key, tg_key, tg_key);
+        if (!tg_key.empty()) {
+            const auto tg_it = g_tradegood_frames.find(ascii_lower(tg_key));
+            if (tg_it != g_tradegood_frames.end()) row.trade_good_frame = tg_it->second;
+        }
         const std::string rel_key = world_province_key_str(pid, ANVIL_GAME_KEY_RELIGION);
         row.religion = rel_key.empty() ? std::string() : loc_utf8(rel_key, rel_key, rel_key);
         const std::string cul_key = world_province_key_str(pid, ANVIL_GAME_KEY_CULTURE);

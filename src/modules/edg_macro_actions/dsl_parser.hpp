@@ -43,6 +43,7 @@ struct MacroColumnSpec {
     std::string key;        // For ProvinceVar: variable name
     std::string label_key;  // Optional custom header loc key
     std::string label;      // Optional fallback header text
+    std::string icon;       // Optional GFX sprite override for column header
 };
 
 struct MacroHeaderStat {
@@ -50,6 +51,7 @@ struct MacroHeaderStat {
     std::string label_key;
     std::string label_fallback;
     std::string source;  // e.g. gov_power:mech/power | var:name | adm_power | dip_power | mil_power | treasury | manpower
+    std::string icon;    // Optional GFX sprite (e.g. GFX_icon_font_gold)
     std::int32_t max_value = 0;       // > 0 renders a progress bar (whole units)
     std::uint32_t color = 0xD8B669u;  // 0x00RRGGBB
 };
@@ -66,6 +68,7 @@ struct MacroToolbarAction {
     std::string custom_button;
     std::string label_key;
     std::string label;
+    std::string icon;  // Optional GFX sprite
     std::uint32_t color = 0x8F7648u;
 };
 
@@ -73,6 +76,7 @@ struct MacroQuickFilter {
     std::string id;
     std::string label_key;
     std::string label;
+    std::string icon;          // Optional GFX sprite shown next to checkbox
     std::string trigger_text;  // Raw Clausewitz trigger body
     bool default_on = false;
 };
@@ -84,6 +88,7 @@ struct MacroRowAction {
     std::string label;
     std::string short_label_key;
     std::string short_label;
+    std::string icon;             // Optional GFX sprite for icon-only row button (e.g. GFX_development_button_tax)
     std::uint32_t color = 0x4BA86Au;
     bool allow_map_paint = true;
     bool allow_batch = true;
@@ -325,6 +330,7 @@ inline MacroHeaderStat parse_header_stat(const std::vector<Token>& toks, std::si
         else if (key == "label_key") { st.label_key = toks[pos++].text; }
         else if (key == "label" || key == "label_fallback") { st.label_fallback = toks[pos++].text; }
         else if (key == "source") { st.source = toks[pos++].text; }
+        else if (key == "icon" || key == "sprite") { st.icon = toks[pos++].text; }
         else if (key == "max") {
             try { st.max_value = std::stoi(toks[pos].text); } catch (...) {}
             ++pos;
@@ -382,6 +388,7 @@ inline MacroToolbarAction parse_toolbar_action(const std::vector<Token>& toks, s
         else if (key == "custom_button" || key == "button") { a.custom_button = toks[pos++].text; }
         else if (key == "label_key") { a.label_key = toks[pos++].text; }
         else if (key == "label") { a.label = toks[pos++].text; }
+        else if (key == "icon" || key == "sprite") { a.icon = toks[pos++].text; }
         else if (key == "color") { (void)parse_rgb_block(toks, pos, a.color); }
         else { skip_value(toks, pos); }
     }
@@ -405,6 +412,7 @@ inline MacroQuickFilter parse_quick_filter(std::string_view src, const std::vect
         if (key == "id") { f.id = toks[pos++].text; }
         else if (key == "label_key") { f.label_key = toks[pos++].text; }
         else if (key == "label") { f.label = toks[pos++].text; }
+        else if (key == "icon" || key == "sprite") { f.icon = toks[pos++].text; }
         else if (key == "trigger") { f.trigger_text = extract_raw_block_body(src, toks, pos); }
         else if (key == "default") {
             if (const auto b = edg::core::parse_bool_literal(toks[pos].text)) f.default_on = *b;
@@ -436,6 +444,7 @@ inline MacroRowAction parse_row_action(const std::vector<Token>& toks, std::size
         else if (key == "label") { a.label = toks[pos++].text; }
         else if (key == "short_label_key") { a.short_label_key = toks[pos++].text; }
         else if (key == "short_label") { a.short_label = toks[pos++].text; }
+        else if (key == "icon" || key == "sprite") { a.icon = toks[pos++].text; }
         else if (key == "custom_button" || key == "button") { a.custom_button = toks[pos++].text; }
         else if (key == "fallback_button") { a.fallback_button = toks[pos++].text; }
         else if (key == "pre_action_button") { a.pre_action_button = toks[pos++].text; }
@@ -563,14 +572,48 @@ inline MacroPageDef parse_page_block(std::string_view src, const std::vector<Tok
         } else if (key == "columns" && toks[pos].kind == Token::Kind::LBrace) {
             ++pos;
             while (pos < toks.size() && toks[pos].kind != Token::Kind::RBrace) {
-                MacroColumnSpec col;
-                if (parse_column_token(toks[pos].text, col)) {
-                    p.columns.push_back(std::move(col));
+                // Supports both plain column tokens (`base_tax`) and block syntax
+                // (`column = { kind = base_tax icon = "GFX_..." label = "..." }`).
+                if (pos + 2 < toks.size() && toks[pos + 1].kind == Token::Kind::Equals &&
+                    toks[pos + 2].kind == Token::Kind::LBrace) {
+                    const std::size_t cline = toks[pos].line;
+                    pos += 3;
+                    MacroColumnSpec col;
+                    bool kind_ok = false;
+                    while (pos < toks.size() && toks[pos].kind != Token::Kind::RBrace) {
+                        const std::string ck = edg::core::ascii_lower(toks[pos++].text);
+                        if (pos >= toks.size() || toks[pos].kind != Token::Kind::Equals) continue;
+                        ++pos;
+                        if (pos >= toks.size()) break;
+                        if (ck == "kind" || ck == "id" || ck == "type") {
+                            kind_ok = parse_column_token(toks[pos++].text, col);
+                        } else if (ck == "label_key") {
+                            col.label_key = toks[pos++].text;
+                        } else if (ck == "label") {
+                            col.label = toks[pos++].text;
+                        } else if (ck == "icon" || ck == "sprite") {
+                            col.icon = toks[pos++].text;
+                        } else {
+                            skip_value(toks, pos);
+                        }
+                    }
+                    if (pos < toks.size() && toks[pos].kind == Token::Kind::RBrace) ++pos;
+                    if (kind_ok) {
+                        p.columns.push_back(std::move(col));
+                    } else {
+                        warnings.push_back(std::string(source_name) + ":" + std::to_string(cline) +
+                                           ": invalid column block in columns");
+                    }
                 } else {
-                    warnings.push_back(std::string(source_name) + ":" + std::to_string(toks[pos].line) +
-                                       ": unknown column '" + toks[pos].text + "'");
+                    MacroColumnSpec col;
+                    if (parse_column_token(toks[pos].text, col)) {
+                        p.columns.push_back(std::move(col));
+                    } else {
+                        warnings.push_back(std::string(source_name) + ":" + std::to_string(toks[pos].line) +
+                                           ": unknown column '" + toks[pos].text + "'");
+                    }
+                    ++pos;
                 }
-                ++pos;
             }
             if (pos < toks.size() && toks[pos].kind == Token::Kind::RBrace) ++pos;
         } else if (key == "default_sort" && toks[pos].kind == Token::Kind::LBrace) {

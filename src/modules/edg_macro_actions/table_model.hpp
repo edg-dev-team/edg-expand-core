@@ -24,6 +24,7 @@ enum class ActionAvailability : std::uint8_t {
 
 struct HeaderStatSnapshot {
     std::string label;
+    std::string icon;
     std::int32_t value_milli = 0;
     std::int32_t max_value = 0;
     std::uint32_t color = 0xD8B669u;
@@ -36,6 +37,7 @@ struct ProvinceRowSnapshot {
     std::string area_name;    // UTF-8
     std::string area_key;
     std::string trade_good;   // UTF-8 localized
+    std::int32_t trade_good_frame = -1;  // 0-based frame index into GFX_resource_icon_small
     std::string religion;     // UTF-8 localized
     std::string culture;      // UTF-8 localized
     std::string owner_tag;

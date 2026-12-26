@@ -16,9 +16,10 @@
 3. **宏分配器与大地图左键刷省**：
    - 顶部宏分配器实时展示国家资源池（支持 `gov_power:<mechanic>/<power_type>`、君主点数、国库、人力、国家变量等），提供批量档位切换、一键按当前筛选列表分帧批量施放，以及将任意行动作武装为**刷省画笔**。
    - 武装刷省后自动切至 `anvil-map` 第 4 标签页动态高亮模式 `edg-expand-core.macro_brush`（绿/主题色=可执行、琥珀=条件未满足、灰=不可用）；挂钩 `CProvinceSelection::Select`（`0x139C830`）拦截大地图左键点击直接施放而不弹出省份面板；右键或 `Esc` 即刻退出刷省。
-4. **原生 Tooltip 实时还原 + Mei / 非 Mei 双端中文兼容**：
-   - 悬停行按钮时直接读取原生 `CCustomButton` 的 `tooltip`、条件列表（`CAndTrigger::GetDesc`）与效果列表（`CEffect::GetDesc`）。
-   - 通过 `core/eu4dll_codec.hpp` 自动识别非 Mei 环境下的 EU4DLL 双字节转义序列并还原为 UTF-8，同时解析 `§G`/`§R`/`§Y` 色码分段渲染；Mei 环境下直接读取 UTF-8 文本。
+4. **原生 Tooltip 实时还原 + 原版图标体系 + Mei / 非 Mei 双端中文兼容**：
+   - 悬停行按钮时直接读取原生 `CCustomButton` 的 `tooltip`、条件列表（`CAndTrigger::GetDesc`）与效果列表（`CEffect::GetDesc`），支持解析 `§` 色码、闭合/开放 `£<name>` 图标与 `¤`（`GFX_icon_font_gold`）税收图标并从 PhysFS VFS 懒加载原版 DDS/TGA 真贴图渲染。
+   - 表格表头默认复用原版 `GFX_sort_*` 图标，产物列按 `common/tradegoods/*.txt` 自动切片显示 `GFX_resource_icon_small` 图标，支持在配置中为资源栏、筛选栏与行操作按钮指定 `icon = "GFX_..."`（行按钮设置 `icon` 后直接渲染紧凑纯图标按钮）。
+   - 通过 `core/eu4dll_codec.hpp` 自动识别非 Mei 环境下的 EU4DLL 双字节转义序列并还原为 UTF-8，按完整 UTF-8 码点解析以防止 `产`/`交`/`代` 等汉字续字节误触控制码。
 
 ---
 
@@ -59,6 +60,7 @@ edg_macro_page = {
             id = "tax_pool"
             label_key = "EDG_MACRO_BOH_STAT_TAX_POOL"
             label = "Tax Pool"
+            icon = "GFX_icon_font_gold"         # 可选：顶部卡片原版 GFX 图标（adm/dip/mil/treasury/manpower 自动默认）
             # 支持：gov_power:<mech>/<power> | var:<变量名> | adm_power | dip_power | mil_power
             #      treasury | manpower | prestige | legitimacy | devotion | meritocracy
             #      stability | corruption | war_exhaustion | army_tradition | navy_tradition
@@ -88,12 +90,14 @@ edg_macro_page = {
             id = "core"
             label_key = "EDG_MACRO_FLT_CORE"
             label = "Core"
+            icon = "GFX_sort_state_core"        # 可选：筛选勾选框旁原版图标
             trigger = { is_core = ROOT }
         }
     }
 
     # 表格显示列：province / area / trade_good / base_tax / base_production / base_manpower
     #            development / autonomy / devastation / core / religion / culture / owner / var:<省变量名>
+    #            也可写为 column = { kind = base_tax icon = "GFX_..." label = "..." } 自定义表头图标
     columns = { province area trade_good base_tax base_production base_manpower development autonomy core religion }
 
     default_sort = {
@@ -101,7 +105,7 @@ edg_macro_page = {
         descending = yes
     }
 
-    # 每行操作按钮（相同 group 并排紧邻，如 "+税" 与 "-税" 同行并列）
+    # 每行操作按钮（相同 group 并排紧邻；配置 `icon` 后行按钮与刷省栏直接渲染原版纯图标按钮）
     row_actions = {
         action = {
             id = "add_tax"
@@ -110,6 +114,7 @@ edg_macro_page = {
             label = "Add Tax"
             short_label_key = "EDG_MACRO_SHORT_ADD_TAX"
             short_label = "+Tax"
+            icon = "GFX_development_button_tax" # 可选：纯图标行操作按钮（如 GFX_development_button_* / GFX_exploit_button_*）
             color = { 76 184 96 }
             allow_map_paint = yes               # 允许武装为大地图刷省画笔（默认 yes）
             allow_batch = yes                   # 允许在宏分配器一键批量施放（默认 yes）

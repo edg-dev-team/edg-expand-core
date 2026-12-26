@@ -310,10 +310,14 @@ inline std::size_t pound_marker_len(std::string_view text, std::size_t pos) noex
     return 0;
 }
 
-// Parses UTF-8 (or raw \xA7 / \xA3) EU4 rich text into color spans and inline icon tokens.
+// Parses UTF-8 (or raw \xA7 / \xA3 / \xA4) EU4 rich text into color spans and inline icon tokens.
+// Steps strictly by full UTF-8 codepoints (`decode_utf8_at`) so multi-byte UTF-8 CJK characters
+// whose continuation bytes equal 0xA3 / 0xA4 / 0xA7 (e.g. '产' = E4 BA A7, '交' = E4 BA A4,
+// '代' = E4 BB A3) are NEVER misparsed as single-byte control markers!
 // Supports BOTH EU4 inline icon forms:
 //   - Closed: £<name>£  (e.g. £icon_manpower_in_text£, £adm£)
 //   - Open:   £<name>   (e.g. EU4 CTrigger::GetDesc's "£yes " / "£no ", terminated by any non-[A-Za-z0-9_])
+//   - Hardcoded EU4 gold/tax glyph: ¤ (U+00A4) -> icon token "icon_font_gold" (GFX_icon_font_gold)
 inline std::vector<RichTextToken> parse_eu4_rich_text(std::string_view text) {
     std::vector<RichTextToken> out;
     std::uint32_t cur_rgb = kDefaultTextRgb;
@@ -328,18 +332,52 @@ inline std::vector<RichTextToken> parse_eu4_rich_text(std::string_view text) {
     };
 
     for (std::size_t i = 0; i < text.size();) {
-        const auto b = static_cast<std::uint8_t>(text[i]);
-        // UTF-8 '§' (0xC2 0xA7) + code char
-        if (b == 0xC2u && i + 2 < text.size() && static_cast<std::uint8_t>(text[i + 1]) == 0xA7u) {
-            flush();
-            bool is_reset = false;
-            const std::uint32_t rgb = eu4_colour_code_rgb(text[i + 2], is_reset);
-            cur_default = is_reset;
-            cur_rgb = is_reset ? kDefaultTextRgb : rgb;
-            i += 3;
+        std::uint32_t cp = 0;
+        const std::size_t cp_len = decode_utf8_at(text, i, cp);
+
+        if (cp_len > 0) {
+            // Color code: '§' (U+00A7, UTF-8 0xC2 0xA7) + ASCII code char
+            if (cp == 0x00A7u && i + cp_len < text.size()) {
+                flush();
+                bool is_reset = false;
+                const std::uint32_t rgb = eu4_colour_code_rgb(text[i + cp_len], is_reset);
+                cur_default = is_reset;
+                cur_rgb = is_reset ? kDefaultTextRgb : rgb;
+                i += cp_len + 1;
+                continue;
+            }
+            // Inline icon token: '£' (U+00A3, UTF-8 0xC2 0xA3) + <ident>[£]
+            if (cp == 0x00A3u) {
+                const std::size_t start = i + cp_len;
+                if (start < text.size() && is_icon_ident_start(text[start])) {
+                    std::size_t end = start + 1;
+                    while (end < text.size() && (end - start) < 64u && is_icon_ident_char(text[end])) {
+                        ++end;
+                    }
+                    const std::string_view icon = text.substr(start, end - start);
+                    const std::size_t close_len = pound_marker_len(text, end);
+                    flush();
+                    out.push_back(RichTextToken{true, std::string(icon), cur_rgb, cur_default});
+                    i = end + close_len;
+                    continue;
+                }
+            }
+            // Hardcoded EU4 gold/tax inline icon glyph: '¤' (U+00A4, UTF-8 0xC2 0xA4)
+            if (cp == 0x00A4u) {
+                flush();
+                out.push_back(RichTextToken{true, "icon_font_gold", cur_rgb, cur_default});
+                i += cp_len;
+                continue;
+            }
+
+            // Copy the entire valid UTF-8 codepoint verbatim (never split multi-byte UTF-8!).
+            buf.append(text.data() + i, cp_len);
+            i += cp_len;
             continue;
         }
-        // Single-byte 0xA7 + code char
+
+        // Invalid UTF-8 lead byte: handle legacy raw single-byte EU4 markers safely.
+        const auto b = static_cast<std::uint8_t>(text[i]);
         if (b == 0xA7u && i + 1 < text.size()) {
             flush();
             bool is_reset = false;
@@ -349,9 +387,8 @@ inline std::vector<RichTextToken> parse_eu4_rich_text(std::string_view text) {
             i += 2;
             continue;
         }
-        // EU4 inline icon token: £<ident>[£] (both UTF-8 0xC2 0xA3 and raw single-byte 0xA3)
-        if (const std::size_t open_len = pound_marker_len(text, i); open_len > 0) {
-            const std::size_t start = i + open_len;
+        if (b == 0xA3u) {
+            const std::size_t start = i + 1;
             if (start < text.size() && is_icon_ident_start(text[start])) {
                 std::size_t end = start + 1;
                 while (end < text.size() && (end - start) < 64u && is_icon_ident_char(text[end])) {
@@ -364,6 +401,12 @@ inline std::vector<RichTextToken> parse_eu4_rich_text(std::string_view text) {
                 i = end + close_len;
                 continue;
             }
+        }
+        if (b == 0xA4u) {
+            flush();
+            out.push_back(RichTextToken{true, "icon_font_gold", cur_rgb, cur_default});
+            ++i;
+            continue;
         }
         buf.push_back(text[i]);
         ++i;
@@ -421,7 +464,8 @@ inline std::string fallback_eu4_icon_label(std::string_view icon_name, bool chin
     if (low == "icon_tax" || low == "tax") {
         return chinese_ui ? "[\xE7\xA8\x8E\xE6\x94\xB6]" : "[Tax]";
     }
-    if (low == "icon_gold" || low == "gold" || low == "ducats") {
+    if (low == "icon_gold" || low == "icon_font_gold" || low == "icon_gold_font_medium" || low == "gold" ||
+        low == "ducats") {
         out_rgb = 0xF2C94Cu;
         out_has_color = true;
         return chinese_ui ? "[\xE9\x87\x91\xE5\xB8\x81]" : "[Gold]";
@@ -677,6 +721,91 @@ inline const GfxSpriteEntry* resolve_eu4_text_icon_sprite(
         return &it->second;
     }
     return nullptr;
+}
+
+// Parses top-level `trade_good_key = { ... }` order from an EU4 `common/tradegoods/*.txt`
+// file into a 0-based sprite frame index matching `GFX_resource_icon_small`.
+inline void parse_tradegoods_order(std::string_view text,
+                                   std::unordered_map<std::string, std::int32_t>& out_lower_to_frame,
+                                   std::int32_t& next_index) {
+    std::size_t pos = 0;
+    if (text.size() >= 3 && static_cast<std::uint8_t>(text[0]) == 0xEFu &&
+        static_cast<std::uint8_t>(text[1]) == 0xBBu && static_cast<std::uint8_t>(text[2]) == 0xBFu) {
+        pos = 3;
+    }
+
+    int depth = 0;
+    std::string pending_key;
+    bool saw_equals = false;
+
+    while (pos < text.size()) {
+        const char c = text[pos];
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            ++pos;
+            continue;
+        }
+        if (c == '#') {
+            while (pos < text.size() && text[pos] != '\n') ++pos;
+            continue;
+        }
+        if (c == '"') {
+            ++pos;
+            const std::size_t start = pos;
+            while (pos < text.size() && text[pos] != '"') ++pos;
+            if (depth == 0 && !saw_equals) {
+                pending_key.assign(text.substr(start, pos - start));
+            }
+            if (pos < text.size() && text[pos] == '"') ++pos;
+            continue;
+        }
+        if (c == '=') {
+            if (depth == 0 && !pending_key.empty()) saw_equals = true;
+            ++pos;
+            continue;
+        }
+        if (c == '{') {
+            if (depth == 0 && saw_equals && !pending_key.empty()) {
+                std::string low;
+                low.reserve(pending_key.size());
+                for (char ch : pending_key) {
+                    low.push_back((ch >= 'A' && ch <= 'Z') ? static_cast<char>(ch - 'A' + 'a') : ch);
+                }
+                if (out_lower_to_frame.find(low) == out_lower_to_frame.end()) {
+                    out_lower_to_frame.emplace(std::move(low), next_index++);
+                }
+            }
+            pending_key.clear();
+            saw_equals = false;
+            ++depth;
+            ++pos;
+            continue;
+        }
+        if (c == '}') {
+            if (depth > 0) --depth;
+            pending_key.clear();
+            saw_equals = false;
+            ++pos;
+            continue;
+        }
+        const std::size_t start = pos;
+        while (pos < text.size()) {
+            const char w = text[pos];
+            if (w == ' ' || w == '\t' || w == '\r' || w == '\n' || w == '=' || w == '{' || w == '}' || w == '#' ||
+                w == '"') {
+                break;
+            }
+            ++pos;
+        }
+        if (depth == 0) {
+            if (!saw_equals) {
+                pending_key.assign(text.substr(start, pos - start));
+            } else {
+                // Top-level scalar assignment (not a trade good block)
+                pending_key.clear();
+                saw_equals = false;
+            }
+        }
+    }
 }
 
 }  // namespace edg::core

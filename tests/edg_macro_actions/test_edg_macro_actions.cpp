@@ -125,6 +125,32 @@ void test_eu4dll_codec() {
     assert(fallback_eu4_icon_label("yes", true, fb_rgb, has_col) == "\xE2\x88\x9A" && has_col && fb_rgb == 0x52D17Au);
     assert(fallback_eu4_icon_label("icon_manpower_in_text", false, fb_rgb, has_col) == "[MP]");
     assert(fallback_eu4_icon_label("icon_custom_foo_in_text", false, fb_rgb, has_col) == "[custom_foo]");
+    assert(fallback_eu4_icon_label("icon_font_gold", false, fb_rgb, has_col) == "[Gold]" && has_col && fb_rgb == 0xF2C94Cu);
+
+    // 9. UTF-8 multi-byte CJK whose continuation bytes equal 0xA7 / 0xA4 / 0xA3 ('产' E4 BA A7, '交' E4 BA A4, '代' E4 BB A3)
+    //    must NEVER be misparsed as single-byte § / ¤ / £ markers, AND real ¤ (U+00A4) must emit "icon_font_gold".
+    const std::string cjk_tricky =
+        "\xC2\xA7G\xE7\x94\x9F\xE4\xBA\xA7\xE8\xB5\x84\xE6\xBA\x90\xC2\xA7! \xE5\xA4\x96\xE4\xBA\xA4\xE4\xBB\xA3\xE4\xBB\xB7 "
+        "\xE5\x9F\xBA\xE7\xA1\x80\xE7\xA8\x8E\xE6\x94\xB6\xE8\x87\xB3\xE5\xB0\x91\xE4\xB8\xBA\xC2\xA7Y2\xC2\xA7!\xC2\xA4";
+    const auto cjk_toks = parse_eu4_rich_text(cjk_tricky);
+    assert(cjk_toks.size() == 4);
+    assert(!cjk_toks[0].is_icon && cjk_toks[0].text == "\xE7\x94\x9F\xE4\xBA\xA7\xE8\xB5\x84\xE6\xBA\x90" && cjk_toks[0].rgb == 0x52D17Au);
+    assert(!cjk_toks[1].is_icon && cjk_toks[1].text == " \xE5\xA4\x96\xE4\xBA\xA4\xE4\xBB\xA3\xE4\xBB\xB7 \xE5\x9F\xBA\xE7\xA1\x80\xE7\xA8\x8E\xE6\x94\xB6\xE8\x87\xB3\xE5\xB0\x91\xE4\xB8\xBA");
+    assert(!cjk_toks[2].is_icon && cjk_toks[2].text == "2" && cjk_toks[2].rgb == 0xF2C94Cu);
+    assert(cjk_toks[3].is_icon && cjk_toks[3].text == "icon_font_gold");
+
+    // 10. common/tradegoods/*.txt frame order parser
+    const std::string tg_sample = R"(
+        # Trade goods sample
+        grain = { color = { 0.9 0.8 0.2 } }
+        wine = { color = { 0.5 0.1 0.2 } }
+        cloth = { color = { 0.8 0.1 0.1 } }
+    )";
+    std::unordered_map<std::string, std::int32_t> tg_map;
+    std::int32_t tg_next = 0;
+    parse_tradegoods_order(tg_sample, tg_map, tg_next);
+    assert(tg_next == 3);
+    assert(tg_map["grain"] == 0 && tg_map["wine"] == 1 && tg_map["cloth"] == 2);
 }
 
 void test_dsl_parser() {
@@ -143,7 +169,7 @@ void test_dsl_parser() {
             scope = owned
             parent_window = "EDG_BOH_province_window"
             header_stats = {
-                stat = { label_key = "TAX_POOL" source = "gov_power:mech/tax" max = 5000 color = { 215 175 65 } }
+                stat = { label_key = "TAX_POOL" icon = "GFX_icon_font_gold" source = "gov_power:mech/tax" max = 5000 color = { 215 175 65 } }
             }
             tiers = {
                 tier = { id = "t1" label = "x1" default = yes }
@@ -151,7 +177,7 @@ void test_dsl_parser() {
                 tier = { id = "tmax" label = "Max" }
             }
             quick_filters = {
-                filter = { id = "core" label = "Core" trigger = { is_core = ROOT } }
+                filter = { id = "core" label = "Core" icon = "GFX_sort_state_core" trigger = { is_core = ROOT } }
             }
             columns = { province area base_tax base_production base_manpower development autonomy }
             default_sort = { column = development descending = yes }
@@ -160,6 +186,7 @@ void test_dsl_parser() {
                     id = "add_tax"
                     group = "tax"
                     short_label = "+T"
+                    icon = "GFX_development_button_tax"
                     color = { 55 175 95 }
                     allow_map_paint = yes
                     allow_batch = yes
@@ -190,11 +217,11 @@ void test_dsl_parser() {
     assert(p.priority == 100);
     assert(p.parent_window == "EDG_BOH_province_window");
     assert(p.country_potential.find("EDG_BOH_commune_of_tabor") != std::string::npos);
-    assert(p.header_stats.size() == 1 && p.header_stats[0].max_value == 5000);
+    assert(p.header_stats.size() == 1 && p.header_stats[0].max_value == 5000 && p.header_stats[0].icon == "GFX_icon_font_gold");
     assert(p.tiers.size() == 3 && p.tiers[0].is_default && p.tiers[2].id == "tmax");
-    assert(p.quick_filters.size() == 1 && p.quick_filters[0].trigger_text == "is_core = ROOT");
+    assert(p.quick_filters.size() == 1 && p.quick_filters[0].trigger_text == "is_core = ROOT" && p.quick_filters[0].icon == "GFX_sort_state_core");
     assert(p.columns.size() == 7);
-    assert(p.row_actions.size() == 2);
+    assert(p.row_actions.size() == 2 && p.row_actions[0].icon == "GFX_development_button_tax");
     assert(p.row_actions[0].resolve_button_name("t5") == "EDG_EXPAND_BOH_macro_add_tax_5");
     assert(p.row_actions[0].resolve_button_name("unknown") == "EDG_BOH_button_add_tax");
     assert(p.row_actions[1].resolve_button_name("t5") == "EDG_BOH_button_remove_tax");
