@@ -5,7 +5,7 @@
 ## 如何报告漏洞
 
 - 请优先使用 GitHub 私有安全通告（Private Vulnerability Reporting）：
-  <https://github.com/infinite-create/edg-expand-core/security/advisories/new>
+  <https://github.com/edg-dev-team/edg-expand-core/security/advisories/new>
 - 报告中请尽量提供：
   - 受影响的 `edg-expand-core` 版本与模块 ID；
   - 复现步骤或触发恶意输入的最小样例文件（如畸形 `.txt`/`.tga`/`.dds`/`.toml`）；

@@ -29,8 +29,8 @@ settings = "settings.toml"
 affects_gameplay = true
 allow_ironman = "opt-in"
 allow_multiplayer = "opt-in"
-repository = "https://github.com/infinite-create/edg-expand-core"
-issues = "https://github.com/infinite-create/edg-expand-core/issues"
+repository = "https://github.com/edg-dev-team/edg-expand-core"
+issues = "https://github.com/edg-dev-team/edg-expand-core/issues"
 
 [[dependencies]]
 id = "anvil-game"

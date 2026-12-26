@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: 安全漏洞私密报告（Security Advisory）
-    url: https://github.com/infinite-create/edg-expand-core/security/advisories/new
+    url: https://github.com/edg-dev-team/edg-expand-core/security/advisories/new
     about: 涉及内存安全、路径穿越或越权读取等安全隐患，请勿公开提交 Issue，改走私密安全通告。
   - name: 配套 Mod 内容与补丁反馈（EDG Expand）
-    url: https://gitee.com/wu-_yan/edg-expand/issues
+    url: https://gitee.com/edg-dev-team/edg-expand/issues
     about: 若问题属于脚本补丁、国家任务/事件或 Mod 本地化内容，请在 EDG Expand 仓库提交。
