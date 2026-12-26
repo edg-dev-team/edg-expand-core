@@ -519,7 +519,7 @@ inline void execute_add_value_from_var(void* compiled, void* scope) {
         s_diag_budget.fetch_sub(1, std::memory_order_relaxed);
         anvil::Host{}.info("edg_add_value_from_var: tag={} target={} mode={} val={}",
                            tag_to_text(cur.country_tag),
-                           target_display_name(*eff, false),
+                           target_display_name(*eff),
                            eff->mode == ApplyMode::Set ? "set" : "add",
                            format_fixed_milli(eval.value_milli, true));
     }

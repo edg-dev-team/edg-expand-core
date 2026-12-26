@@ -1,0 +1,105 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify/package (e.g. v1.0.0)"
+        required: true
+      anvil_sdk_url:
+        description: "Optional Anvil SDK Windows x64 zip URL (overrides ANVIL_SDK_URL repo variable)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  verify-release-gate:
+    name: Verify Tag, Hygiene & Unit Tests
+    runs-on: windows-2022
+    outputs:
+      tag: ${{ steps.tag_check.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verify release tag matches plugin.toml version
+        id: tag_check
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          python - "$TAG" <<'EOF'
+          import pathlib, sys, tomllib
+          tag = sys.argv[1].strip()
+          manifest = tomllib.loads(pathlib.Path("plugin.toml").read_text(encoding="utf-8"))
+          expected = f"v{manifest['version']}"
+          if tag != expected:
+              raise SystemExit(f"Tag {tag!r} does not match plugin.toml version ({expected!r})")
+          print(f"[OK] Tag {tag} matches plugin.toml version {manifest['version']}")
+          EOF
+
+      - name: Run repository hygiene & i18n/symbols.lock checks
+        shell: bash
+        run: python tools/check_repo_hygiene.py
+
+      - name: Run pure C++20 unit test suites (MSVC /W4 /WX)
+        shell: bash
+        run: python tests/run_all_tests.py
+
+  build-and-upload-assets:
+    name: Build Release Package (when Anvil SDK URL configured)
+    needs: verify-release-gate
+    if: ${{ inputs.anvil_sdk_url != '' || vars.ANVIL_SDK_URL != '' }}
+    runs-on: windows-2022
+    env:
+      SDK_URL: ${{ inputs.anvil_sdk_url || vars.ANVIL_SDK_URL }}
+      RELEASE_TAG: ${{ needs.verify-release-gate.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download and extract Anvil SDK
+        shell: bash
+        run: |
+          python - <<'EOF'
+          import os, pathlib, urllib.request, zipfile
+          url = os.environ["SDK_URL"]
+          out = pathlib.Path("anvil-sdk-ci")
+          zpath = pathlib.Path("anvil-sdk-ci.zip")
+          urllib.request.urlretrieve(url, zpath)
+          with zipfile.ZipFile(zpath) as zf:
+              zf.extractall(out)
+          EOF
+
+      - name: Configure, Build & anvil check
+        shell: bash
+        run: |
+          SDK_DIR="$(python -c 'import pathlib; r=pathlib.Path("anvil-sdk-ci"); hits=list(r.rglob("AnvilPluginConfig.cmake")); print(hits[0].parent.parent.resolve())')"
+          cmake --preset release -DANVIL_SDK_DIR="$SDK_DIR"
+          cmake --build --preset release --parallel
+          "$SDK_DIR/bin/anvil.exe" check . --format github
+
+      - name: Package strict whitelist release zip & SHA256SUMS
+        shell: bash
+        run: python tools/package_release.py --expect-version "$RELEASE_TAG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edg-expand-core-${{ needs.verify-release-gate.outputs.tag }}
+          path: dist/*
+          if-no-files-found: error

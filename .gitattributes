@@ -1,0 +1,9 @@
+# Exclude repository management, CI, editor, and AI-assistant files from
+# GitHub Release auto-generated source archives (git archive).
+.github export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore
+.clang-format export-ignore
+.editorconfig export-ignore
+AGENTS.md export-ignore
+CODE_OF_CONDUCT.md export-ignore

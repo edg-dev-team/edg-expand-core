@@ -21,13 +21,24 @@
     },
     {
       "name": "release",
-      "displayName": "Release (MSVC x64, /WX)",
-      "description": "Configure Release build. Pass -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK=<path> for offline Anvil SDK.",
+      "displayName": "Release (MSVC x64, VS2022, /WX)",
+      "description": "Configure Release build via Visual Studio 2022. Pass -DANVIL_SDK_DIR=<path> (or -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK=<path>) for offline 1.29+ Anvil SDK.",
       "inherits": "base"
     },
     {
+      "name": "release-ninja",
+      "displayName": "Release (MSVC x64, Ninja, /WX)",
+      "description": "Configure Release build via Ninja inside an x64 Native Tools (vcvars64) shell. Pass -DANVIL_SDK_DIR=<path> for offline 1.29+ Anvil SDK.",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_COMPILE_WARNING_AS_ERROR": "ON"
+      }
+    },
+    {
       "name": "debug",
-      "displayName": "Debug (MSVC x64)",
+      "displayName": "Debug (MSVC x64, VS2022)",
       "description": "Configure Debug build without warnings-as-errors.",
       "inherits": "base",
       "cacheVariables": {
@@ -42,9 +53,18 @@
       "configuration": "Release"
     },
     {
+      "name": "release-ninja",
+      "configurePreset": "release-ninja"
+    },
+    {
       "name": "check",
       "configurePreset": "release",
       "configuration": "Release",
+      "targets": ["edg_expand_core-check"]
+    },
+    {
+      "name": "check-ninja",
+      "configurePreset": "release-ninja",
       "targets": ["edg_expand_core-check"]
     },
     {

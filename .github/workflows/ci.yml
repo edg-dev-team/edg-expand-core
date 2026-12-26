@@ -70,39 +70,19 @@ jobs:
               zf.extractall(out)
           EOF
 
-      - name: Configure and Build (MSVC /W4 /WX)
+      - name: Configure, Build (MSVC /W4 /WX) & anvil check
         shell: bash
         run: |
           SDK_DIR="$(python -c 'import pathlib; r=pathlib.Path("anvil-sdk-ci"); hits=list(r.rglob("AnvilPluginConfig.cmake")); print(hits[0].parent.parent.resolve())')"
           echo "Using SDK_DIR=$SDK_DIR"
-          cmake --preset release -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="$SDK_DIR"
-          cmake --build build --config Release --parallel
+          cmake --preset release -DANVIL_SDK_DIR="$SDK_DIR"
+          cmake --build --preset release --parallel
           "$SDK_DIR/bin/anvil.exe" --version
           "$SDK_DIR/bin/anvil.exe" check . --format github
 
-      - name: Package plugin zip & SHA256SUMS
+      - name: Package whitelist release zip & SHA256SUMS
         shell: bash
-        run: |
-          python - <<'EOF'
-          import hashlib, pathlib, tomllib, zipfile
-          manifest = tomllib.loads(pathlib.Path("plugin.toml").read_text(encoding="utf-8"))
-          pid, ver = manifest["id"], manifest["version"]
-          src = pathlib.Path("build/plugin") / pid
-          dist = pathlib.Path("dist")
-          dist.mkdir(exist_ok=True)
-          for out_name in (f"{pid}-{ver}.zip", f"{pid}-windows-x64.zip"):
-              zpath = dist / out_name
-              with zipfile.ZipFile(zpath, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-                  for f in sorted(src.rglob("*")):
-                      if f.is_file():
-                          zf.write(f, pathlib.Path(pid) / f.relative_to(src))
-          lines = []
-          for zpath in sorted(dist.glob("*.zip")):
-              digest = hashlib.sha256(zpath.read_bytes()).hexdigest()
-              lines.append(f"{digest}  {zpath.name}")
-          (dist / "SHA256SUMS.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
-          print("\n".join(lines))
-          EOF
+        run: python tools/package_release.py
 
       - uses: actions/upload-artifact@v4
         with:

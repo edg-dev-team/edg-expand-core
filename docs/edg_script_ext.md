@@ -335,11 +335,12 @@ EU4 1.37.5 原生宏展开器在处理双引号字符串（`"..."`）内部的 `
 ## 构建与校验
 
 ```bash
-# 1. 运行全量纯 C++20 单元测试（含 edg_script_ext）
+# 1. 运行仓库合规检查与全量纯 C++20 单元测试（含 edg_script_ext）
+py -3 tools/check_repo_hygiene.py
 py -3 tests/run_all_tests.py
 
-# 2. 使用离线 Anvil SDK 编译并校验符号（详见根目录 README.md）
-cmake --preset release -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" -DEU4_EXE="<path/to/eu4.exe>"
-cmake --build build --config Release --parallel
-cmake --build build --config Release --target edg_expand_core-check
+# 2. 使用离线 1.29+ Anvil SDK 编译并运行 anvil check（详见根目录 README.md）
+cmake --preset release -DANVIL_SDK_DIR="<path/to/anvil-sdk>" -DEU4_EXE="<path/to/eu4.exe>"
+cmake --build --preset release --parallel
+cmake --build --preset check
 ```
