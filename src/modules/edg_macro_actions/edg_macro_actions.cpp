@@ -121,11 +121,13 @@ std::string g_last_status_banner;
 // Localisation cache (cleared on session change / reload)
 std::unordered_map<std::string, std::string> g_loc_utf8_cache;
 
-// Lazily-built EU4 interface/*.gfx sprite index & common/tradegoods frame index (main thread only)
+// Lazily-built EU4 interface/*.gfx sprite index, common/tradegoods & common/religions frame indices (main thread only)
 bool g_gfx_index_loaded = false;
 std::unordered_map<std::string, GfxSpriteEntry> g_gfx_sprites;
 bool g_tradegoods_loaded = false;
 std::unordered_map<std::string, std::int32_t> g_tradegood_frames;
+bool g_religions_loaded = false;
+std::unordered_map<std::string, std::int32_t> g_religion_frames;
 
 bool physfs_read_file_bytes(const char* vfs_path, std::vector<std::uint8_t>& out) {
     out.clear();
@@ -242,6 +244,40 @@ void ensure_tradegoods_index_loaded() {
     }
     if (detail::shared().debug_log.load(std::memory_order_relaxed)) {
         g_host.info("edg_macro_actions: indexed {} trade goods for GFX_resource_icon_small", g_tradegood_frames.size());
+    }
+}
+
+void ensure_religions_index_loaded() {
+    if (g_religions_loaded || !g_game_ready) return;
+    g_religions_loaded = true;
+    g_religion_frames.clear();
+    auto enum_fn = g_host.function(sym::physfs_enumerate_files);
+    auto free_fn = g_host.function(sym::physfs_free_list);
+    if (!enum_fn || !free_fn) return;
+
+    char** list = enum_fn("common/religions");
+    if (list == nullptr) return;
+    std::vector<std::string> files;
+    for (char** p = list; *p != nullptr; ++p) {
+        const std::string name(*p);
+        const std::string low = ascii_lower(name);
+        if (low.size() >= 4 && low.ends_with(".txt")) files.push_back(name);
+    }
+    free_fn(list);
+    std::sort(files.begin(), files.end(), [](const std::string& a, const std::string& b) {
+        return ascii_lower(a) < ascii_lower(b);
+    });
+
+    std::vector<std::uint8_t> bytes;
+    for (const auto& f : files) {
+        const std::string full = "common/religions/" + f;
+        if (physfs_read_file_bytes(full.c_str(), bytes) && !bytes.empty()) {
+            const std::string_view sv(reinterpret_cast<const char*>(bytes.data()), bytes.size());
+            parse_religions_icons(sv, g_religion_frames);
+        }
+    }
+    if (detail::shared().debug_log.load(std::memory_order_relaxed)) {
+        g_host.info("edg_macro_actions: indexed {} religions for GFX_icon_religion_small", g_religion_frames.size());
     }
 }
 
@@ -1132,7 +1168,9 @@ void publish_render_snapshot(bool full_rows) {
 
     // 2. Build header stats & full province table snapshot for cur_page
     ensure_tradegoods_index_loaded();
+    ensure_religions_index_loaded();
     ensure_icon_decoded_main_thread("GFX_resource_icon_small");
+    ensure_icon_decoded_main_thread("GFX_icon_religion_small");
     ensure_icon_decoded_main_thread("GFX_text_yes");
     for (const auto& c : cur_page->def.columns) {
         const std::string ico = default_column_icon(c);
@@ -1259,7 +1297,12 @@ void publish_render_snapshot(bool full_rows) {
             ++opt.count;
         }
         const std::string rel_key = world_province_key_str(pid, ANVIL_GAME_KEY_RELIGION);
+        row.religion_key = ascii_lower(rel_key);
         row.religion = rel_key.empty() ? std::string() : loc_utf8(rel_key, rel_key, rel_key);
+        if (!row.religion_key.empty()) {
+            const auto rel_it = g_religion_frames.find(row.religion_key);
+            if (rel_it != g_religion_frames.end()) row.religion_frame = rel_it->second;
+        }
         const std::string cul_key = world_province_key_str(pid, ANVIL_GAME_KEY_CULTURE);
         row.culture = cul_key.empty() ? std::string() : loc_utf8(cul_key, cul_key, cul_key);
         row.owner_tag.assign(gp.owner.text, strnlen(gp.owner.text, 3));

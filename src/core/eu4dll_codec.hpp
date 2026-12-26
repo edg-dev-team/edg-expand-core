@@ -808,4 +808,110 @@ inline void parse_tradegoods_order(std::string_view text,
     }
 }
 
+// Parses `common/religions/*.txt` (`<group> = { <religion> = { icon = <1-based> ... } }`)
+// into a lower-case religion key -> 0-based sprite frame index for `GFX_icon_religion_small`.
+inline void parse_religions_icons(std::string_view text,
+                                  std::unordered_map<std::string, std::int32_t>& out_lower_to_frame) {
+    std::size_t pos = 0;
+    if (text.size() >= 3 && static_cast<std::uint8_t>(text[0]) == 0xEFu &&
+        static_cast<std::uint8_t>(text[1]) == 0xBBu && static_cast<std::uint8_t>(text[2]) == 0xBFu) {
+        pos = 3;
+    }
+
+    auto lower_ascii = [](std::string_view s) {
+        std::string r;
+        r.reserve(s.size());
+        for (char c : s) {
+            r.push_back((c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c);
+        }
+        return r;
+    };
+
+    int depth = 0;
+    std::string depth1_key;
+    std::string pending_key;
+    bool saw_equals = false;
+
+    auto handle_word = [&](std::string_view word) {
+        if (saw_equals) {
+            if (depth == 2 && !depth1_key.empty() && lower_ascii(pending_key) == "icon") {
+                int parsed = 0;
+                bool ok = !word.empty();
+                for (char ch : word) {
+                    if (ch < '0' || ch > '9') {
+                        ok = false;
+                        break;
+                    }
+                    parsed = parsed * 10 + (ch - '0');
+                    if (parsed > 1024) {
+                        ok = false;
+                        break;
+                    }
+                }
+                if (ok && parsed >= 1) {
+                    out_lower_to_frame[depth1_key] = static_cast<std::int32_t>(parsed - 1);
+                }
+            }
+            pending_key.clear();
+            saw_equals = false;
+        } else {
+            pending_key.assign(word);
+        }
+    };
+
+    while (pos < text.size()) {
+        const char c = text[pos];
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
+            ++pos;
+            continue;
+        }
+        if (c == '#') {
+            while (pos < text.size() && text[pos] != '\n') ++pos;
+            continue;
+        }
+        if (c == '"') {
+            ++pos;
+            const std::size_t start = pos;
+            while (pos < text.size() && text[pos] != '"') ++pos;
+            const std::string_view val = text.substr(start, pos - start);
+            if (pos < text.size() && text[pos] == '"') ++pos;
+            handle_word(val);
+            continue;
+        }
+        if (c == '=') {
+            if (!pending_key.empty()) saw_equals = true;
+            ++pos;
+            continue;
+        }
+        if (c == '{') {
+            if (depth == 1 && saw_equals && !pending_key.empty()) {
+                depth1_key = lower_ascii(pending_key);
+            }
+            pending_key.clear();
+            saw_equals = false;
+            ++depth;
+            ++pos;
+            continue;
+        }
+        if (c == '}') {
+            if (depth > 0) --depth;
+            if (depth < 2) depth1_key.clear();
+            pending_key.clear();
+            saw_equals = false;
+            ++pos;
+            continue;
+        }
+        const std::size_t start = pos;
+        while (pos < text.size()) {
+            const char w = text[pos];
+            if (w == ' ' || w == '\t' || w == '\r' || w == '\n' || w == '=' || w == '{' || w == '}' || w == '#' ||
+                w == '"') {
+                break;
+            }
+            ++pos;
+        }
+        handle_word(text.substr(start, pos - start));
+    }
+}
+
 }  // namespace edg::core

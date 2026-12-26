@@ -46,8 +46,10 @@ struct ProvinceRowSnapshot {
     std::string trade_good_key;          // raw script key (e.g. "iron", "gold")
     std::string trade_good;              // UTF-8 localized
     std::int32_t trade_good_frame = -1;  // 0-based frame index into GFX_resource_icon_small
-    std::string religion;     // UTF-8 localized
-    std::string culture;      // UTF-8 localized
+    std::string religion_key;            // raw script key (e.g. "catholic", "hussite")
+    std::string religion;                // UTF-8 localized
+    std::int32_t religion_frame = -1;    // 0-based frame index into GFX_icon_religion_small
+    std::string culture;                 // UTF-8 localized
     std::string owner_tag;
     std::int32_t base_tax = 0;        // whole dev (from milli / 1000)
     std::int32_t base_production = 0;

@@ -152,6 +152,45 @@ void test_eu4dll_codec() {
     parse_tradegoods_order(tg_sample, tg_map, tg_next);
     assert(tg_next == 3);
     assert(tg_map["grain"] == 0 && tg_map["wine"] == 1 && tg_map["cloth"] == 2);
+
+    // 11. common/religions/*.txt icon index parser (1-based -> 0-based frame in GFX_icon_religion_small)
+    const std::string rel_sample =
+        "\xEF\xBB\xBF"
+        "# Religions sample\n"
+        "christian = {\n"
+        "    defender_of_faith = yes\n"
+        "    flag_emblem_index_range = { 1 57 }\n"
+        "    catholic = {\n"
+        "        color = { 204 204 0 }\n"
+        "        heretic = { BOGOMILIST WALDENSIAN }\n"
+        "        papacy = {\n"
+        "            icon = 99\n"
+        "        }\n"
+        "        icon = 1\n"
+        "    }\n"
+        "    EDG_Bogomili = {\n"
+        "        color = { 120 40 90 }\n"
+        "        icon = 40\n"
+        "    }\n"
+        "    hussite = {\n"
+        "        icon = 22\n"
+        "    }\n"
+        "}\n"
+        "muslim = {\n"
+        "    religious_schools = {\n"
+        "        hanafi_school = { icon = 88 }\n"
+        "    }\n"
+        "    sunni = { icon = 5 }\n"
+        "}\n";
+    std::unordered_map<std::string, std::int32_t> rel_map;
+    parse_religions_icons(rel_sample, rel_map);
+    assert(rel_map.size() == 4);
+    assert(rel_map["catholic"] == 0);
+    assert(rel_map["edg_bogomili"] == 39);
+    assert(rel_map["hussite"] == 21);
+    assert(rel_map["sunni"] == 4);
+    assert(rel_map.find("papacy") == rel_map.end());
+    assert(rel_map.find("hanafi_school") == rel_map.end());
 }
 
 void test_dsl_parser() {

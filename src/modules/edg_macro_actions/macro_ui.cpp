@@ -678,7 +678,7 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
             case edg_macro::MacroColumnKind::Province: width = 124.0f; break;
             case edg_macro::MacroColumnKind::Area: width = 104.0f; break;
             case edg_macro::MacroColumnKind::TradeGood: width = 42.0f; break;
-            case edg_macro::MacroColumnKind::Religion: width = 72.0f; break;
+            case edg_macro::MacroColumnKind::Religion: width = 42.0f; break;
             case edg_macro::MacroColumnKind::Culture: width = 74.0f; break;
             case edg_macro::MacroColumnKind::BaseTax:
             case edg_macro::MacroColumnKind::BaseProduction:
@@ -787,12 +787,13 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
 
             // Configured data columns
             const float row_line_h = ImGui::GetTextLineHeight();
-            const float tg_icon_sz = std::clamp(std::round(row_line_h * 1.25f), 18.0f, 24.0f);
+            const float cell_icon_sz = std::clamp(std::round(row_line_h * 1.25f), 18.0f, 24.0f);
             std::size_t var_ord = 0;
             for (std::size_t ci = 0; ci < page.columns.size(); ++ci) {
                 ImGui::TableSetColumnIndex(static_cast<int>(ci + 1));
                 const auto& c = page.columns[ci];
-                if (c.kind != edg_macro::MacroColumnKind::TradeGood) {
+                if (c.kind != edg_macro::MacroColumnKind::TradeGood &&
+                    c.kind != edg_macro::MacroColumnKind::Religion) {
                     ImGui::AlignTextToFramePadding();
                 }
                 switch (c.kind) {
@@ -813,11 +814,11 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                         break;
                     case edg_macro::MacroColumnKind::TradeGood: {
                         const float col_w = ImGui::GetContentRegionAvail().x;
-                        if (col_w > tg_icon_sz) {
-                            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::round((col_w - tg_icon_sz) * 0.5f));
+                        if (col_w > cell_icon_sz) {
+                            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::round((col_w - cell_icon_sz) * 0.5f));
                         }
                         if (row.trade_good_frame >= 0 &&
-                            draw_ui_icon_inline("GFX_resource_icon_small", tg_icon_sz, row.trade_good_frame)) {
+                            draw_ui_icon_inline("GFX_resource_icon_small", cell_icon_sz, row.trade_good_frame)) {
                             if (ImGui::IsItemHovered() && !row.trade_good.empty()) {
                                 ImGui::SetTooltip("%s", row.trade_good.c_str());
                             }
@@ -854,9 +855,22 @@ void draw_province_table(const RenderSnapshot& snap, const UiPageMeta& page,
                             ImGui::TextColored(ImVec4(0.88f, 0.45f, 0.40f, 1.0f), "%s", txt.core_none.c_str());
                         }
                         break;
-                    case edg_macro::MacroColumnKind::Religion:
-                        ImGui::TextUnformatted(row.religion.c_str());
+                    case edg_macro::MacroColumnKind::Religion: {
+                        const float col_w = ImGui::GetContentRegionAvail().x;
+                        if (col_w > cell_icon_sz) {
+                            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::round((col_w - cell_icon_sz) * 0.5f));
+                        }
+                        if (row.religion_frame >= 0 &&
+                            draw_ui_icon_inline("GFX_icon_religion_small", cell_icon_sz, row.religion_frame)) {
+                            if (ImGui::IsItemHovered() && !row.religion.empty()) {
+                                ImGui::SetTooltip("%s", row.religion.c_str());
+                            }
+                        } else {
+                            ImGui::AlignTextToFramePadding();
+                            ImGui::TextUnformatted(row.religion.c_str());
+                        }
                         break;
+                    }
                     case edg_macro::MacroColumnKind::Culture:
                         ImGui::TextUnformatted(row.culture.c_str());
                         break;
