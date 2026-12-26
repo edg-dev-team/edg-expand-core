@@ -2079,3 +2079,145 @@ sha256 = "9CD18746A6263D15642DA9388255CCBB2283488BBFBA813D6EDD97F9C162E4BD"
 size = 21
 signature = "void (void* reader)"
 note = "Pass 1 recursive braced-block skipper used by government_mechanics PreReader and PowerPreReader"
+
+# ---- edg_dynamic_flags (read-only dynamic country flags) ----
+
+[symbol.eu3graphics_init_flags]
+memory = "code"
+rva = 0x10B2B70
+sha256 = "DF215D9AC1AC169C81C801A38FCC707A57116F008FC1EDB3775F7023FDDA0000"
+size = 16
+signature = "void (void* eu3graphics, std::uint8_t force_reload)"
+note = "CEU3Graphics::InitFlags — builds CFlagTextureMap (+0x32610) and registers flagmapN textures"
+
+[symbol.flag_texture_map_clear]
+memory = "code"
+rva = 0x10C5EA0
+sha256 = "07C112645CBC1CA3FA73CC073B2A34AD8018D649E587BFF745AB8FC10531914E"
+size = 14
+signature = "void (void* flag_texture_map)"
+note = "CFlagTextureMap::Clear — releases GfxTexture* pages and SFlagTexture entries"
+
+[symbol.texture_handler_add_texture]
+memory = "code"
+rva = 0x16C3890
+sha256 = "50831D485EEFD1C799DE6A49BDF07AFBAEFF3488D281DB0FCA518F7B92AC413C"
+size = 15
+signature = "void (void* tex_handler, void* game_string_name, void* gfx_tex, const std::int32_t* wh, std::uint8_t flag)"
+note = "CTextureHandler::AddTexture — registers named flagmapN GPU texture for 3D meshes"
+
+[symbol.image_load_from_memory]
+memory = "code"
+rva = 0x16CC6E0
+sha256 = "40D04177A75192166726DFA63A7B632B4BAEB20D05C927D36B7FC13D9727525D"
+size = 15
+signature = "std::uint8_t (void* stex_data, const char* filename, const void* raw_bytes, std::int32_t raw_size, void* load_cfg)"
+note = "Loads TGA/DDS bytes from memory into EU4 STextureData mipmap descriptor"
+
+[symbol.stex_data_dtor]
+memory = "code"
+rva = 0x10B27D0
+sha256 = "AD114F147C54162CA50CD5B41297D017856D61981598D0D716C2069ABA896D5D"
+size = 13
+signature = "void (void* stex_data)"
+note = "Destroys temporary EU4 STextureData buffer allocated by image_load_from_memory"
+
+[symbol.gfx_create_texture_ref]
+memory = "code"
+rva = 0x10C8F76
+sha256 = "CAFDBEE6C0E80DED39A959988A7A79081C50C8959EB4F8895AE33E70224E313F"
+size = 7
+values.gfx_create_slot = { at = 3, rip_relative = 7, type = "void*", is = 0x1FD1320 }
+note = "RIP-relative reference to GfxCreateTexture function pointer slot (0x1FD1320)"
+
+[symbol.gfx_release_texture_ref]
+memory = "code"
+rva = 0x10C5EF0
+sha256 = "3899B1200E5553BA7B0146C43EBFA8165DF4DD0F39400A0BC930B8E48D171201"
+size = 6
+values.gfx_release_slot = { at = 2, rip_relative = 6, type = "void*", is = 0x1FD1330 }
+note = "RIP-relative reference to GfxReleaseTexture function pointer slot (0x1FD1330)"
+
+[symbol.shield_render_rev_call_a]
+memory = "code"
+rva = 0x109A41B
+sha256 = "5ADE2C9B826DF81C1C5EDDD8E4BA57DBF071B77128E37FE2E9AF9298957BBCDF"
+size = 5
+note = "2D UI shield renderer primary CCountry::IsRevolutionary call site"
+
+[symbol.shield_render_rev_call_b]
+memory = "code"
+rva = 0x109A4CC
+sha256 = "ACA2EE8C9920B8BE3FC97C0D6F622ADF336C1F7887339B6EF3C190EAB0F58008"
+size = 5
+note = "2D UI shield renderer override-tag CCountry::IsRevolutionary call site"
+
+[symbol.shield_render_custom_call_a]
+memory = "code"
+rva = 0x109A427
+sha256 = "E6A12BA23B90BC5CB91AD5E1D2CD8BFD1AC48A2A52323073B580E8AAAA022954"
+size = 5
+note = "2D UI shield renderer primary custom-flag predicate call site"
+
+[symbol.shield_render_custom_call_b]
+memory = "code"
+rva = 0x109A4D8
+sha256 = "C66FEC877B03395121FAF304BDE290B859B56B5457E9067EA26C388F84802306"
+size = 5
+note = "2D UI shield renderer override-tag custom-flag predicate call site"
+
+[symbol.shield_bind_rev_call]
+memory = "code"
+rva = 0x10B5134
+sha256 = "AA28841534D38465A4C1EBDB88D76510263EC78957B4A5F299F338BE9B1916EF"
+size = 5
+note = "UI shield bind CCountry::IsRevolutionary call site"
+
+[symbol.shield_bind_custom_call]
+memory = "code"
+rva = 0x10B5144
+sha256 = "922CF748CCE5AC174A555D5619FA27B357D9B8AC2F8F38514931576709A64A04"
+size = 5
+note = "UI shield bind custom-flag predicate call site"
+
+[symbol.map_shield_rev_call_a]
+memory = "code"
+rva = 0x131E83A
+sha256 = "89CB073B4F3DAC91D48D70B42CFDC6FF48485FB65552A2151EF0266F7102749B"
+size = 5
+note = "Map shield color CCountry::IsRevolutionary call site"
+
+[symbol.map_shield_rev_call_b]
+memory = "code"
+rva = 0x131E96C
+sha256 = "FC88E23FEEB196C0861C0B6400DD097189647292C242CB2B05C5FB8A4ADD466A"
+size = 5
+note = "Map shield atlas-branch CCountry::IsRevolutionary call site"
+
+[symbol.map_shield_custom_call]
+memory = "code"
+rva = 0x131E97C
+sha256 = "5E2CF7A923A3DBCD7FB0AC76103C277D323E8F1EA9CA0B53F53D9C60282F815D"
+size = 5
+note = "Map shield atlas-branch custom-flag predicate call site"
+
+[symbol.flag3d_rev_call]
+memory = "code"
+rva = 0x37589A
+sha256 = "1CBF7AC5F3F653EE2D7DF62B75F31BE08A3331C337EEB33ECD9CEF6A661ED821"
+size = 5
+note = "3D unit/map flag helper CCountry::IsRevolutionary call site"
+
+[symbol.unit_flag3d_dirty_site]
+memory = "code"
+rva = 0x109320E
+sha256 = "C8E57F197F5C4BD96790B30424DB30081941B2E6EC8A4B45C4949BC2BC223A40"
+size = 7
+note = "3D unit flag manager state-compare site (entry = rdi + rsi, state = +0xBC, tag_idx = +0x62)"
+
+[symbol.map_flag3d_dirty_site]
+memory = "code"
+rva = 0x13F87E2
+sha256 = "59ACBF1D3703B3C94FC59A854CBA797F8466045B1748B5BD2995755E15E43B40"
+size = 7
+note = "3D map/capital flag manager state-compare site (entry = r14, state = +0x10, prov = +0x60)"

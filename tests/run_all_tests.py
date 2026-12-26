@@ -22,6 +22,7 @@ SUITES = [
     ("edg_map_modes", TESTS_DIR / "edg_map_modes" / "test_edg_map_modes.cpp", ROOT / "src" / "modules" / "edg_map_modes"),
     ("edg_building_actions", TESTS_DIR / "edg_building_actions" / "test_building_filter.cpp", ROOT / "src" / "modules" / "edg_building_actions"),
     ("edg_vanilla_fixes", TESTS_DIR / "edg_vanilla_fixes" / "test_vanilla_fixes.cpp", ROOT / "src" / "modules" / "edg_vanilla_fixes"),
+    ("edg_dynamic_flags", TESTS_DIR / "edg_dynamic_flags" / "test_edg_dynamic_flags.cpp", ROOT / "src" / "modules" / "edg_dynamic_flags"),
 ]
 
 

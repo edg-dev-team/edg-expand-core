@@ -151,3 +151,45 @@ description = "On: logs multi-entry peace treaty files and skipped Pass 1 govern
 affects_gameplay = false
 advanced = true
 restart = false
+
+# ---- edg_dynamic_flags ----
+
+[setting.dynamic_flags_rules_dir]
+type = "string"
+default = "common/edg_dynamic_flags"
+module = "edg_dynamic_flags"
+label = "Dynamic flag rules folder"
+description = "VFS folder scanned across enabled mods for *.txt dynamic flag rule files."
+affects_gameplay = false
+restart = true
+
+[setting.dynamic_flags_monthly_only]
+type = "bool"
+default = false
+module = "edg_dynamic_flags"
+label = "Monthly-only AI evaluation"
+description = "Off: updates the player immediately and time-slices AI nations daily (plus monthly full sync). On: evaluates AI nations only on the 1st of each month."
+affects_gameplay = false
+restart = false
+
+[setting.dynamic_flags_ai_batch_size]
+type = "int"
+default = 16
+min = 1
+max = 256
+module = "edg_dynamic_flags"
+label = "Daily AI evaluation batch size"
+description = "Maximum number of AI countries with dynamic flag rules evaluated per game day in responsive mode."
+affects_gameplay = false
+advanced = true
+restart = false
+
+[setting.dynamic_flags_debug_log]
+type = "bool"
+default = false
+module = "edg_dynamic_flags"
+label = "Dynamic flags diagnostic logging"
+description = "On: logs dynamic flag switches and texture resize notices to anvil.log (rate-limited)."
+affects_gameplay = false
+advanced = true
+restart = false

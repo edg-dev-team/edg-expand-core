@@ -114,3 +114,10 @@ group = "Gameplay"
 affects_gameplay = true
 allow_ironman = "opt-in"
 allow_multiplayer = "opt-in"
+
+[[modules]]
+id = "edg_dynamic_flags"
+name = "EDG Dynamic Flags"
+description = "Read-only native trigger-driven dynamic country flags: scans common/edg_dynamic_flags/*.txt, appends extra flag atlas pages for TGA/DDS assets, supports revolutionary tricolor override, and syncs 2D shields and 3D map/unit flags."
+group = "Interface"
+affects_gameplay = false

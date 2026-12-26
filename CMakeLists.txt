@@ -40,6 +40,7 @@ anvil_add_plugin(${PROJECT_NAME}
         src/modules/edg_engine_fixes/edg_engine_fixes.cpp
         src/modules/edg_vanilla_fixes/edg_vanilla_fixes.cpp
         src/modules/edg_building_actions/edg_building_actions.cpp
+        src/modules/edg_dynamic_flags/edg_dynamic_flags.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")

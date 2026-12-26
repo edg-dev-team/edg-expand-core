@@ -14,6 +14,7 @@
 #include "core/trigger_engine.hpp"
 
 #include "modules/edg_building_actions/module.hpp"
+#include "modules/edg_dynamic_flags/module.hpp"
 #include "modules/edg_engine_fixes/module.hpp"
 #include "modules/edg_vanilla_fixes/module.hpp"
 #include "modules/edg_map_modes/module.hpp"
@@ -97,8 +98,9 @@ public:
             });
         }
 
-        // 4. Read-only UI / map modes (defers anvil-map binding to ANVIL_EVENT_PLUGINS_LOADED)
+        // 4. Read-only UI / map modes & dynamic flags
         mark("edg_map_modes", edg::map_modes::init(ctx));
+        mark("edg_dynamic_flags", edg::dynamic_flags::init(ctx));
 
         host.info("edg-expand-core v1.0.0 loaded on Anvil {} (active modules: [{}], custom effects: {}, custom triggers: {}, custom on_actions: {})",
                   host.anvil_version(),
