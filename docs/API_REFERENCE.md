@@ -1,6 +1,6 @@
 # EDG Expand Core (`edg-expand-core`) 统一接口参考手册
 
-本文档汇总一体化插件 **`edg-expand-core`**（EU4 1.37.5 Steam x64 + Anvil API 2）全部 6 个内置 `[[modules]]` 面向 Mod 作者开放的脚本 Effect、Trigger、补丁 DSL、配置文件与本地化接口，作为总览速查手册使用。各模块底层实现细节可进一步查阅同目录下的分模块文档。
+本文档汇总一体化插件 **`edg-expand-core`**（EU4 1.37.5 Steam x64 + Anvil API 2）全部 **10 个内置 `[[modules]]`** 面向 Mod 作者开放的脚本 Effect、Trigger、补丁 DSL、配置文件与本地化接口，作为总览速查手册使用。各模块底层实现细节可进一步查阅同目录下的分模块文档。
 
 ---
 
@@ -15,7 +15,10 @@
 | `edg_mod_patcher` | `true` | 目录：`edg_anvil_patches/{missions,events,decisions,common/*}/*.txt` | [edg_mod_patcher.md](edg_mod_patcher.md) |
 | `edg_special_units` | `true` | 目录：`common/edg_special_units/*.txt`<br>Effect：`edg_special_units_spawn`、`edg_special_units_recruit`、原生 `create_unit_forcelimit_percentage`<br>Trigger：原生 `num_of_special_units` | 本文第四节 |
 | `edg_map_modes` | `false`（铁人兼容） | 目录：`edg_map_modes/*.txt`（特有修正与建筑配置）+ 3 个内置地图模式 | [edg_map_modes.md](edg_map_modes.md) |
-| `edg_engine_fixes` | `false`（铁人兼容） | 零配置自动生效（修复原版重复本地化 `_alloca` 栈溢出闪退） | — |
+| `edg_engine_fixes` | `false`（铁人兼容） | 零配置自动生效（修复原版重复本地化 `_alloca` 栈溢出闪退） | 本文第六节 |
+| `edg_vanilla_fixes` | `true` | 零脚本自动生效（可按子项开关）：修复 `common/peace_treaties` 多条约加载与 `common/government_mechanics` Pass 1 `range_modifier` 括号错位 | 本文第八节 |
+| `edg_dynamic_flags` | `false`（铁人兼容） | 目录：`common/edg_dynamic_flags/*.txt` + `gfx/dynamic_flags/*.{tga,dds}`（原生触发器动态切旗与革命旗覆盖） | [edg_dynamic_flags.md](edg_dynamic_flags.md) |
+| `edg_macro_actions` | `true` | 目录：`edg_macro_actions/*.txt`（通用 Dear ImGui 省份宏编辑器、批量档位宏分配器与大地图左键刷省） | [edg_macro_actions.md](edg_macro_actions.md) |
 
 ### 统一无插件守卫
 
@@ -388,8 +391,77 @@ entry = {
 
 ---
 
-## 八、统一配置项（`settings.toml`）
+## 八、原版脚本/数据库加载器修复（`edg_vanilla_fixes`）
 
-所有开关与调试项均可在游戏内 Anvil 覆盖层直接管理：
-- **模块独立开关**：`edg_mod_patcher`、`edg_special_units`、`edg_script_ext`、`edg_power_rules`、`edg_building_actions`、`edg_map_modes`、`edg_engine_fixes`。
-- **常用诊断项**：`script_ext_debug_log`、`building_actions_debug_log`、`mod_patcher_dir`、`mod_patcher_dump_patched`、`mod_patcher_verbose_log`、`special_units_definition_dir`、`map_modes_dev_clicks_max` 等。
+针对 EU4 1.37.5 原版硬编码解析缺陷提供精准修复（`affects_gameplay = true`，铁人/联机 `opt-in`，各修复均可在 `settings.toml` 独立开关）：
+
+1. **`common/peace_treaties` 单文件多条约加载修复**（`vanilla_fixes_peace_treaties_multi_entry`，默认开启）：修复 `CPeaceTreatyDataBase::Read`（`0x9D33D0`）误用 `if` 代替 `while` 导致同文件仅加载首条和平条约、后续条约被静默丢弃的问题。
+2. **`common/government_mechanics` Pass 1 `range_modifier` 括号错位修复**（`vanilla_fixes_gov_mech_range_modifier_preload`，默认开启）：修复预读阶段 `PowerPreReader::ReadMember`（`0x7B7FE0`）漏跳 `range_modifier` 子块导致的词法错位与后续进度条 `monthly_<power>` / `<power>_gain_modifier` 预注册失效问题。
+
+---
+
+## 九、只读触发器驱动动态国家旗帜（`edg_dynamic_flags`）
+
+纯只读渲染扩展（`affects_gameplay = false`，完全兼容铁人与联机），通过扫描 `common/edg_dynamic_flags/*.txt` 并使用 EU4 原生触发器（`anvil-script.triggers`，`ROOT = country`）在局内动态切换 2D 盾牌与 3D 地图/军队/舰队/首都旗帜，并支持扩展内存图集与覆盖革命三色旗。详细语法见 **[edg_dynamic_flags.md](edg_dynamic_flags.md)**。
+
+```paradox
+edg_flag_example = {
+    tags = { FRA }                      # 可选；省略则为全局规则
+    flag = "fra_empire.dds"             # 默认查找 gfx/dynamic_flags/，支持 .tga / .dds
+    priority = 200
+    override_revolutionary = yes        # 可选：是否覆盖革命三色旗
+    override_custom_flag = no           # 可选：是否覆盖自定义国/附庸纹章
+    trigger = { government_rank = 3 }
+}
+```
+
+---
+
+## 十、通用省份宏编辑器与大地图刷省（`edg_macro_actions`）
+
+扫描全部已启用 Mod 的 `edg_macro_actions/*.txt`，提供独立 Direct3D 9 Dear ImGui 多列排序筛选省份面板、顶部资源池与批量档位宏分配器（`+`/`-` 同行共存）、一键分帧批量施放，以及联动 `anvil-map`（`edg-expand-core.macro_brush`）的大地图左键直接刷省。所有写操作均经原生联机安全 `CClickCustomButtonCommand`（`0x3EAF`）投递，支持无头 `common/custom_gui/*.txt` 与 `fallback_button` 双模式。完整 DSL 规范与样例见 **[edg_macro_actions.md](edg_macro_actions.md)**。
+
+```paradox
+edg_macro_page = {
+    id = "EDG_BOH_dev_redistribution"
+    title_key = "EDG_MACRO_BOH_DEV_TITLE"
+    country_potential = { has_reform = EDG_BOH_commune_of_tabor }
+    scope = owned
+    parent_window = "EDG_BOH_province_window"
+    header_stats = {
+        stat = { id = "tax_pool" source = "gov_power:EDG_BOH_develpment_storage_tax_mechanic/EDG_BOH_develpment_storage_tax" max = 5000 }
+    }
+    tiers = {
+        tier = { id = "t1" label = "x1" default = yes }
+        tier = { id = "tmax" label = "Max" }
+    }
+    quick_filters = {
+        filter = { id = "core" label = "Core" trigger = { is_core = ROOT } }
+    }
+    columns = { province area trade_good base_tax base_production base_manpower development autonomy core religion }
+    row_actions = {
+        action = {
+            id = "add_tax" group = "tax" short_label = "+Tax"
+            tier_buttons = { t1 = "EDG_EXPAND_BOH_macro_add_tax_1" tmax = "EDG_EXPAND_BOH_macro_add_tax_max" }
+            fallback_button = "EDG_BOH_button_add_tax"
+        }
+    }
+}
+```
+
+---
+
+## 十一、统一配置项（`settings.toml`）
+
+所有模块开关与 25 项细粒度配置均可在游戏内 Anvil 覆盖层直接管理：
+- **10 个模块独立开关**：`edg_mod_patcher`、`edg_special_units`、`edg_script_ext`、`edg_power_rules`、`edg_map_modes`、`edg_engine_fixes`、`edg_vanilla_fixes`、`edg_building_actions`、`edg_dynamic_flags`、`edg_macro_actions`。
+- **各模块配置项**：
+  - `edg_mod_patcher`：`mod_patcher_dir`、`mod_patcher_dump_patched`、`mod_patcher_verbose_log`
+  - `edg_special_units`：`special_units_definition_dir`、`special_units_dump`
+  - `edg_script_ext`：`script_ext_debug_log`
+  - `edg_power_rules`：`power_rules_debug_log`
+  - `edg_map_modes`：`map_modes_dev_clicks_max`、`map_modes_unrelated_land_grey`、`map_modes_debug_log`
+  - `edg_building_actions`：`building_actions_debug_log`
+  - `edg_vanilla_fixes`：`vanilla_fixes_peace_treaties_multi_entry`、`vanilla_fixes_gov_mech_range_modifier_preload`、`vanilla_fixes_debug_log`
+  - `edg_dynamic_flags`：`dynamic_flags_rules_dir`、`dynamic_flags_monthly_only`、`dynamic_flags_ai_batch_size`、`dynamic_flags_debug_log`
+  - `edg_macro_actions`：`macro_actions_hotkey`（默认 `Shift+M`）、`macro_actions_config_dir`、`macro_actions_show_toggle_button`、`macro_actions_ui_scale`、`macro_actions_batch_per_frame`、`macro_actions_right_click_cancel_paint`、`macro_actions_debug_log`

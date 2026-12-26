@@ -22,7 +22,10 @@
 | 纯只读界面/地图拓展（`affects_gameplay = false`，不改校验和，兼容铁人） | `src/modules/edg_map_modes/` | 必须保持严格只读，延迟至 `ANVIL_EVENT_PLUGINS_LOADED` 绑定 `anvil-map` / `anvil-overlay` |
 | 非玩法引擎稳定性/崩溃修复（`affects_gameplay = false`，不改校验和） | `src/modules/edg_engine_fixes/` | 例：原版重复本地化 `_alloca` 栈溢出（`0x16FB1C0`）修复；严禁影响玩法数值或校验和 |
 | 原版脚本/数据库加载器与玩法硬编码 Bug 修复（`affects_gameplay = true`，铁人/联机 opt-in） | `src/modules/edg_vanilla_fixes/` | 例：`common/peace_treaties` 单文件多条约循环修复（`0x9D33D0`）、`common/government_mechanics` Pass 1 `range_modifier` 块跳过修复（`0x7B7FE0`） |
-| 全新独立机制域（与现有 5 个域均无重叠，且需独立开关） | 新建 `src/modules/<new_domain>/` | 同步在 `plugin.toml` 追加 `[[modules]]` 并遵循下文 4 步接入规范 |
+| 建筑生命周期原生 `on_actions` 事件总线与上下文触发器 | `src/modules/edg_building_actions/` | 复用 `core::OnActionEngine` 与 `core::TriggerEngine`，处理 `on_built` / `on_destroyed` 等 5 类建筑生命周期回调与 `edg_action_building` |
+| 只读触发器驱动动态旗帜渲染拓展（`affects_gameplay = false`，兼容铁人） | `src/modules/edg_dynamic_flags/` | 扫描 `common/edg_dynamic_flags/*.txt`，独立扩展图集页、2D/3D 旗帜同步与革命旗视觉覆写 |
+| 通用数据驱动省份宏编辑器、宏分配器与大地图刷省 UI | `src/modules/edg_macro_actions/` | 独立 D3D9 Dear ImGui 面板 + `core/command_bridge.hpp` 原生指令投递 + `anvil-map` 动态高亮与 `CProvinceSelection::Select` 刷省拦截 |
+| 全新独立机制域（与现有 10 个域均无重叠，且需独立开关） | 新建 `src/modules/<new_domain>/` | 同步在 `plugin.toml` 追加 `[[modules]]` 并遵循下文接入与文档登记规范 |
 
 ---
 
@@ -33,10 +36,14 @@
 | 已有共享文件 | 依赖边界 | 已提供能力（禁止模块内重复实现） |
 | --- | --- | --- |
 | `src/core/text_utils.hpp` | **纯 C++20**（零 Anvil/Windows 依赖，单元测试可直接 `#include`） | `kFixedScale` / `kFixedMin32` / `kFixedMax32`、`TransparentStringHash`、`ascii_lower_char`、`ascii_lower`、`iequals_ascii`、`trim_ascii_view`、`trim_ascii_copy`、`parse_bool_literal`、`parse_fixed_milli`、`format_fixed_milli`、`strip_eu4_colour_codes`、`path_from_utf8`、`utf8_from_path` |
+| `src/core/eu4dll_codec.hpp` | **纯 C++20**（零 Anvil/Windows 依赖，单元测试可直接 `#include`） | `decode_eu4dll_to_utf8`、`decode_game_text_to_utf8`、`parse_eu4_colored_spans`、`normalize_eu4_inline_icons`（非 Mei 双字节汉化解码与 `§` 色码分段解析，供 ImGui / UI 渲染复用） |
 | `src/core/localisation.hpp` | 运行期（依赖 Anvil + `game_bridge`） | `MeiTextService`、`is_chinese_ui_language`、`game_text_is_utf8`、`should_use_zh_game_text`、`localise_key_or_empty`、`try_localise_utf8` |
-| `src/core/game_layout.hpp/.cpp` | 运行期（唯一偏移真源） | `edg::core::g_layout`（单次初始化的 EU4 1.37.5 通用基址、作用域、省份、国家变量与国家资源偏移）。**规则**：新增通用国家/省份偏移时，先加入 `GameLayout` 并在 `init_game_layout()` 读取，各模块直接读 `edg::core::g_layout`，不得重复调用 `host.value(...)` |
-| `src/core/game_bridge.hpp` | 运行期（SEH 叶子函数 + 引擎调用桥） | `safe_read` / `safe_write` / `safe_memeq` / `safe_copy_bytes`、`GameString`（跨 CRT 堆安全 RAII）、`try_localise_key`、`append_game_string`、`inspect_scope` / `country_from_scope`、`read_country_var_raw` / `write_country_var_raw`、`country_of_tag` / `province_of_id` |
+| `src/core/game_layout.hpp/.cpp` | 运行期（唯一偏移真源） | `edg::core::g_layout`（单次初始化的 EU4 1.37.5 通用基址、作用域、省份、国家变量、国家资源、玩家与 `CCustomGuiDatabase` / `CSession` 偏移）。**规则**：新增通用国家/省份/引擎偏移时，先加入 `GameLayout` 并在 `init_game_layout()` 读取，各模块直接读 `edg::core::g_layout`，不得重复调用 `host.value(...)` |
+| `src/core/game_bridge.hpp` | 运行期（SEH 叶子函数 + 引擎调用桥） | `safe_read` / `safe_write` / `safe_memeq` / `safe_copy_bytes`、`GameString`（跨 CRT 堆安全 RAII）、`try_localise_key`、`append_game_string`、`inspect_scope` / `country_from_scope`、`read_country_var_raw` / `write_country_var_raw`、`country_of_tag` / `province_of_id`、`active_player_tag` / `active_player_country`、`find_gov_power_instance` / `read_country_gov_power_raw` |
+| `src/core/command_bridge.hpp` | 运行期（SEH 叶子函数 + 原生指令桥） | `find_custom_button_ptr` / `find_custom_window_ptr`、`eval_custom_window_potential` / `eval_custom_button_potential` / `eval_custom_button_trigger`、`describe_custom_button_raw`、`current_session_ptr_seh` / `session_can_post_commands`、`post_click_custom_button_seh`（联机安全 `CClickCustomButtonCommand` 投递） |
 | `src/core/effect_engine.hpp/.cpp` | 运行期（全插件唯一 `effect_read_member` Hook） | `EffectEngine::instance().register_effect(EffectSpec)`。**规则**：任何模块新增自定义脚本 Effect 一律走 `EffectEngine` 并传入模块级 `module_suspended` 标志；禁止模块再自行 Hook `effect_read_member` |
+| `src/core/trigger_engine.hpp/.cpp` | 运行期（全插件唯一 `trigger_read_member` Hook） | `TriggerEngine::instance().register_trigger(TriggerSpec)`。**规则**：任何模块新增自定义脚本 Trigger 一律走 `TriggerEngine`（自动支持 `NOT = {}` 反显与模块挂起）；禁止模块再自行 Hook `trigger_read_member` |
+| `src/core/on_action_engine.hpp/.cpp` | 运行期（全插件唯一 `on_actions` 注册与分发底座） | `OnActionEngine::instance().register_action(...)` 与 `fire(...)`；直连原版 `common/on_actions/*.txt` 累加语义与零 `error.log` 报错 |
 | `src/core/module.hpp` | 运行期（模块生命周期契约） | `ModuleContext::open_module("<module_id>")`；当玩家禁用某模块时返回 `std::nullopt`，模块必须零 Hook、零订阅直接返回 `false` |
 
 > **下沉触发条件**：当某段通用工具或游戏结构访问逻辑即将在 **第 2 个模块** 出现时，立即提炼到 `src/core/`，不要复制粘贴后再事后清理。
@@ -55,12 +62,14 @@
    - 插件内部持久化脚本变量：`__edg_<module_short>_<field>`（双下划线开头，避免与 Mod 常规变量冲突，如 `__edg_pr_dip_flags`）。
    - 预留本地化键：`EDG_<DOMAIN>_<NAME>`（全大写，如 `EDG_DIP_UPKEEP_*`、`EDG_MAP_*`）。
 3. **配置项（`settings.toml`）与翻译（`translations/zh-Hans.toml`）**
-   - 配置键统一加模块短前缀（如 `mod_patcher_*`、`special_units_*`、`script_ext_*`、`power_rules_*`、`map_modes_*`）。
+   - 配置键统一加模块短前缀（如 `mod_patcher_*`、`special_units_*`、`script_ext_*`、`power_rules_*`、`map_modes_*`、`building_actions_*`、`vanilla_fixes_*`、`dynamic_flags_*`、`macro_actions_*`）。
    - 每个配置项必须显式声明 `module = "<module_id>"` 与 `affects_gameplay = true|false`，并同步补齐 `translations/zh-Hans.toml`（`status = "checked"`），确保 `anvil check` 零警告。
 4. **Mod 侧声明式配置目录隔离**
    - 不影响校验和的纯 UI/地图配置放于 `<Mod>/edg_map_modes/*.txt`（严禁放进 `common/` 或 `anvil/`）。
+   - 省份宏编辑器页面配置放于 `<Mod>/edg_macro_actions/*.txt`（配套无头按钮放于 `<Mod>/common/custom_gui/*.txt`）。
    - 键级补丁脚本放于 `<Mod>/edg_anvil_patches/{missions,events,decisions,common}/`。
    - 特殊兵种定义放于 `<Mod>/common/edg_special_units/*.txt`。
+   - 动态旗帜规则放于 `<Mod>/common/edg_dynamic_flags/*.txt`（配套贴图放于 `<Mod>/gfx/dynamic_flags/*.{tga,dds}`）。
 5. **Mod 侧新建条目文件命名规范（仅针对之后新建的文件，不回溯修改 EDG 本体既有文件）**
    - 在 `common/<子目录>/`（以及对称的 `edg_anvil_patches/common/<子目录>/`、`edg_anvil_patches/missions/` 等脚本域）中，针对特定国家/主体 TAG **新建**或**注入**条目文件时，文件名统一拼写为：
      `<Mod前缀>_<TAG><条目文件夹名PascalCase>.txt`（`<TAG>` 与文件夹名之间**不加下划线**）。
