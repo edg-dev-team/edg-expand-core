@@ -37,10 +37,11 @@ py -3 tools/check_repo_hygiene.py
 py -3 tests/run_all_tests.py
 ```
 
-若本机已配置离线 Anvil SDK，请同时运行：
+若本机已配置离线 1.29+ Anvil SDK，请同时运行：
 
 ```bash
-cmake --preset release -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" -DEU4_EXE="<path/to/eu4.exe>"
-cmake --build build --config Release --parallel
-cmake --build build --config Release --target edg_expand_core-check
+cmake --preset release -DANVIL_SDK_DIR="<path/to/anvil-sdk>" -DEU4_EXE="<path/to/eu4.exe>"
+cmake --build --preset release --parallel
+cmake --build --preset check
+py -3 tools/package_release.py --dry-run
 ```

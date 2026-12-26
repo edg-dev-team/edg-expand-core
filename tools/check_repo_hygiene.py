@@ -7,6 +7,7 @@ Runs both locally and in CI without requiring an Anvil SDK download or eu4.exe.
 """
 from __future__ import annotations
 
+import hashlib
 import pathlib
 import re
 import subprocess
@@ -61,6 +62,33 @@ def check_symbols(errors: list[str]) -> None:
         errors.append("symbols.toml: no [symbol.*] entries found")
     else:
         print(f"[OK] symbols.toml: {len(symbols)} symbols, 0 raw bytes= entries")
+
+    if lock_path.is_file():
+        try:
+            lock_data = load_toml(lock_path)
+            expected_sha = str(lock_data.get("symbols_sha256", "")).strip().upper()
+            lf_bytes = sym_path.read_bytes().replace(b"\r\n", b"\n")
+            actual_sha = hashlib.sha256(lf_bytes).hexdigest().upper()
+            if not expected_sha:
+                errors.append("symbols.lock: missing symbols_sha256 field")
+            elif expected_sha != actual_sha:
+                errors.append(
+                    f"symbols.lock: symbols_sha256 mismatch (lock={expected_sha}, actual={actual_sha}); "
+                    "re-run edg_expand_core-check with -DEU4_EXE=... to refresh symbols.lock"
+                )
+            else:
+                print(f"[OK] symbols.lock: matches symbols.toml SHA-256 ({actual_sha[:12]}...)")
+        except Exception as exc:
+            errors.append(f"symbols.lock: parse error: {exc}")
+
+
+def check_license_and_release_files(errors: list[str]) -> None:
+    for req_file in ("LICENSE", "THIRD_PARTY_NOTICES.md", ".gitattributes"):
+        p = ROOT / req_file
+        if not p.is_file() or p.stat().st_size == 0:
+            errors.append(f"Missing or empty required release file: {req_file}")
+    if not any("required release file" in e for e in errors):
+        print("[OK] release & licensing files: LICENSE, THIRD_PARTY_NOTICES.md, .gitattributes present")
 
 
 def check_manifests_and_translations(errors: list[str]) -> None:
@@ -199,6 +227,7 @@ def main() -> int:
     check_symbols(errors)
     check_manifests_and_translations(errors)
     check_i18n(errors)
+    check_license_and_release_files(errors)
     check_tracked_files(errors)
 
     if errors:

@@ -5,16 +5,22 @@
 ## 目录结构
 
 ```text
-plugins/edg_expand_core/
-├── CMakeLists.txt                  # 单一 DLL 构建脚本（edg_expand_core.dll + 静态 vendored Dear ImGui）
+edg-expand-core/
+├── CMakeLists.txt                  # 单一 DLL 构建脚本（edg_expand_core.dll + 离线 SDK 1.29+ 能力预检 + 资产/协议拷贝）
+├── CMakePresets.json               # 独立构建预设（VS2022 / Ninja 双预设 + check 目标）
+├── .gitattributes                  # Release 源码归档 export-ignore 规则（自动剔除 CI/编辑器/AI 辅助配置）
 ├── plugin.toml                     # 插件元信息与 10 个 [[modules]] 声明
-├── symbols.toml / symbols.lock     # 合并去重后的统一符号表（纯 SHA-256 摘要）与验签锁文件
+├── symbols.toml / symbols.lock     # 合并去重后的统一符号表（284 项纯 SHA-256 摘要）与验签锁文件
 ├── settings.toml                   # 统一配置（按 module 归属分组，共 25 项）
 ├── translations/zh-Hans.toml       # Anvil 宿主菜单中文翻译（仅对应 plugin.toml / settings.toml）
 ├── i18n/                           # 外置插件 UI 多语言真源（en.toml / zh-Hans.toml，支持局内热重载）
-├── tools/gen_i18n_header.py        # 构建期 i18n 键/占位符一致性校验与内置兜底头生成器
+├── LICENSE / THIRD_PARTY_NOTICES.md # MIT 开源许可与第三方组件声明（随 Release 包一同分发）
+├── CHANGELOG.md / CONTRIBUTING.md / SECURITY.md / AGENTS.md
+├── tools/
+│   ├── check_repo_hygiene.py       # 仓库合规、symbols.lock 一致性、翻译与 i18n 离线校验
+│   ├── gen_i18n_header.py          # 构建期 i18n 键/占位符一致性校验与内置兜底头生成器
+│   └── package_release.py          # 严格白名单 Release ZIP 打包、黑名单拦截与 SHA256SUMS 生成器
 ├── third_party/imgui/              # 离线打包 MIT Dear ImGui v1.93.1（供 edg_macro_actions 使用）
-├── CMakePresets.json               # 独立构建预设（支持离线 Anvil SDK 路径注入）
 ├── src/
 │   ├── plugin_entry.cpp            # 唯一 ANVIL_PLUGIN 入口，编排 core 与 10 大模块初始化
 │   ├── core/                       # 跨模块共享底座
@@ -80,47 +86,81 @@ plugins/edg_expand_core/
 3. **注册编译与入口**：在 `CMakeLists.txt` 的 `SOURCES` 追加新 `.cpp`，在 `src/plugin_entry.cpp` 的 `load()` 中调用 `edg::<feature_name>::init(ctx)`（若需注册自定义脚本效果/触发器/on_actions，放在对应引擎 `install()` 之前）。
 4. **文档、验证与部署**：同步登记到 `README.md`、`docs/API_REFERENCE.md`、`docs/DEVELOPMENT_CONVENTIONS.md` 及分模块文档 `docs/<feature_name>.md`，然后运行下方构建、单元测试与全量启动推演命令。
 
-## 构建、测试与部署
+## 构建、测试、打包与发布
+
+> 完整开发与发布准则见 **[docs/DEVELOPMENT_CONVENTIONS.md](docs/DEVELOPMENT_CONVENTIONS.md)** 第五节。
 
 ### 前置条件
 
-- Windows x64 + **Visual Studio 2022（MSVC v143 / C++20）** + **CMake >= 3.25** + **Python >= 3.11**（仅用于 `gen_i18n_header.py` 与单元测试驱动）。
-- **Anvil SDK（离线构法）**：本套件依赖 Anvil API 2 的 `[[modules]]` 与 1.29 阶段扩展（`anvil-script.triggers`、`anvil-map`、`anvil-overlay` 与 `AnvilHost::unsubscribe` 等）。在 Anvil 上游发布对应正式版 SDK 归档前，本地构建请通过 `-DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK=<离线 SDK 解压目录>` 指向从 [Anvil 仓库](https://github.com/happy-dwarf-team/anvil) 构建或取得的离线 Anvil SDK（含 `cmake/`、`include/`、`bin/anvil.exe`）。
+- Windows x64 + **Visual Studio 2022（MSVC v143 / C++20）** + **CMake >= 3.25** + **Python >= 3.11**（仅依赖标准库，用于 `gen_i18n_header.py`、`check_repo_hygiene.py`、`package_release.py` 与单元测试驱动）。
+- **Anvil SDK（离线 1.29+ 构法）**：本套件依赖 Anvil API 2 的 `[[modules]]` 与 1.29 阶段扩展（`ANVIL_SCRIPT_TRIGGERS`、`anvil-map`、`anvil-overlay`、`AnvilHost::unsubscribe`）。在 Anvil 上游发布对应正式版 SDK 归档前，请通过以下任一方式指向从 [Anvil 仓库](https://github.com/happy-dwarf-team/anvil) 构建或获取的离线 Anvil SDK（含 `cmake/`、`include/`、`bin/anvil.exe`）：
+  - CMake 参数：`-DANVIL_SDK_DIR="<path/to/anvil-sdk>"`（或标准 `-DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>"`）；
+  - 环境变量：`ANVIL_SDK_DIR=<path/to/anvil-sdk>`。
+  - 若指向过旧的 `v1.28.0` SDK，CMake 会在配置阶段直接报错提示缺失的 1.29 头文件能力，避免编译中途踩坑。`plugin.toml` 中 `anvil = ">=1.28.0"` 保持与当前 SDK 上报版本号一致。
 
-### 1. 运行纯 C++20 单元测试（无需 Anvil SDK 或 `eu4.exe`）
+### 1. 运行仓库合规检查与纯 C++20 单元测试（无需 Anvil SDK 或 `eu4.exe`）
 
 ```bash
+py -3 tools/check_repo_hygiene.py
 py -3 tests/run_all_tests.py
 ```
 
 ### 2. 使用离线 Anvil SDK 配置、编译与符号验签
 
+**方式 A（Visual Studio 2022 多配置预设，常规终端可用）**：
+
 ```bash
-# 使用预设配置（推荐；可按本机实际目录传入离线 SDK 与 eu4.exe 路径）
 cmake --preset release \
-  -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" \
+  -DANVIL_SDK_DIR="<path/to/anvil-sdk>" \
   -DEU4_EXE="<path/to/Europa Universalis IV/eu4.exe>"
 
-# 编译 Release DLL（MSVC /W4，要求零警告）
-cmake --build build --config Release --parallel
+# 编译 Release DLL（MSVC /W4 /WX，要求零警告）
+cmake --build --preset release --parallel
 
-# 运行 anvil check（校验 plugin.toml / settings.toml / translations / symbols.lock）
-cmake --build build --config Release --target edg_expand_core-check
+# 符号与清单验签（有 EU4_EXE 时同步校验并维护 symbols.lock）
+cmake --build --preset check
 ```
 
-若本机未配置 `EU4_EXE`，也可省略 `-DEU4_EXE` 完成离线编译，并用 SDK 自带的 `anvil.exe` 执行无游戏二进制的清单与锁文件校验：
+**方式 B（Ninja 单配置预设，需在 VS 2022 x64 Native Tools / `vcvars64` 环境中执行，增量编译更快）**：
 
 ```bash
-"<path/to/anvil-sdk>/bin/anvil.exe" check .
+cmake --preset release-ninja \
+  -DANVIL_SDK_DIR="<path/to/anvil-sdk>" \
+  -DEU4_EXE="<path/to/Europa Universalis IV/eu4.exe>"
+cmake --build --preset release-ninja --parallel
+cmake --build --preset check-ninja
 ```
 
-### 3. 本地部署与实机推演
+若本机未配置 `EU4_EXE`，省略 `-DEU4_EXE` 即可完成离线编译与无游戏二进制的 `check`（校验 `symbols.lock`）。
 
-编译产物位于 `build/plugin/edg-expand-core/`（含 `edg_expand_core.dll`、`plugin.toml`、`symbols.toml`、`settings.toml`、`translations/`、`i18n/`、`LICENSE`）。将其复制到：
+若本机已安装 Anvil 与 EU4，可执行真实依赖加载测试（需通过 `--with` 传入内置依赖 `anvil-game` 与 `anvil-script`）：
+
+```bash
+"<path/to/anvil-sdk>/bin/anvil.exe" load-test build/plugin/edg-expand-core \
+  --with "<EU4>/anvil/versions/<ver>/plugins/anvil-game" \
+  --with "<EU4>/anvil/versions/<ver>/plugins/anvil-script" \
+  --exe "<EU4>/eu4.exe" --all-modules
+```
+
+### 3. Release 白名单打包（自动剔除无关文件）
+
+编译产物暂存于 `build/plugin/edg-expand-core/`。使用白名单打包脚本生成发布归档与校验和（严格仅打包 `edg_expand_core.dll`、`plugin.toml`、`settings.toml`、`symbols.toml`、`translations/*.toml`、`i18n/*.toml`、`LICENSE`、`THIRD_PARTY_NOTICES.md`，自动校验与源码仓逐字节一致并拦截 `.pdb`/`.lib`/`.exp`/`symbols.lock` 等无关文件）：
+
+```bash
+# 先预演核对白名单与剔除项
+py -3 tools/package_release.py --dry-run
+
+# 生成 dist/edg-expand-core-v<version>-windows-x64.zip 与 dist/SHA256SUMS.txt
+py -3 tools/package_release.py
+```
+
+### 4. 本地部署与实机推演
+
+解压 `dist/edg-expand-core-v<version>-windows-x64.zip`（或直接复制 `build/plugin/edg-expand-core/`）到：
 - 游戏目录 `<EU4>/anvil/plugins/edg-expand-core/`，或
 - 随 Mod 分发目录 `<Mod>/anvil/edg-expand-core/`（注意：**不要**将编译产物提交进 `EDG Expand` Git 仓库）。
 
-部署后可用 `anvil.exe game --game "<path/to/Europa Universalis IV>" --format json` 验证完整加载与符号无冲突。
+部署后可用 `anvil.exe check --game "<path/to/Europa Universalis IV>" --format json` 验证整套插件加载顺序与符号无冲突。
 
 ---
 

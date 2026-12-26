@@ -95,8 +95,8 @@
 
 | 目录 / 文件 | 归属与用途 | 校验 / 生成机制 | 红线 |
 | --- | --- | --- | --- |
-| `plugins/edg_expand_core/translations/*.toml` | **仅限** Anvil 宿主菜单读取的 `plugin.toml` 与 `settings.toml` 文本 | `anvil check` 按英文原文精确匹配校验 | **严禁**塞入模块 UI 键（会导致 `anvil check` 硬报错） |
-| `plugins/edg_expand_core/i18n/{zh-Hans,en}.toml` | **全插件唯一 UI 文案真源**（按模块分节 `[macro]`、`[map]`、`[script]`、`[special_units]`、`[building]`、`[power_rules]`） | CMake 构建前自动运行 `tools/gen_i18n_header.py`，强校验中/英键集合与 `{占位符}` 完全一致，生成 `ui_i18n.gen.hpp` 内置兜底并随包拷贝 `i18n/` | **严禁**在 `src/modules/` 源码中硬编码中文或中英双语 UI 字符串；**严禁**使用外置 `printf`/`%s` 格式化串，一律用安全命名占位符 `{name}` + `format_i18n_template` |
+| `translations/*.toml` | **仅限** Anvil 宿主菜单读取的 `plugin.toml` 与 `settings.toml` 文本 | `anvil check` 按英文原文精确匹配校验 | **严禁**塞入模块 UI 键（会导致 `anvil check` 硬报错） |
+| `i18n/{zh-Hans,en}.toml` | **全插件唯一 UI 文案真源**（按模块分节 `[macro]`、`[map]`、`[script]`、`[special_units]`、`[building]`、`[power_rules]`） | CMake 构建前自动运行 `tools/gen_i18n_header.py`，强校验中/英键集合与 `{占位符}` 完全一致，生成 `ui_i18n.gen.hpp` 内置兜底并经依赖 stamp 随包同步 `i18n/` | **严禁**在 `src/modules/` 源码中硬编码中文或中英双语 UI 字符串；**严禁**使用外置 `printf`/`%s` 格式化串，一律用安全命名占位符 `{name}` + `format_i18n_template` |
 | `<Mod>/backup_localisation/*_l_english.yml` → `localisation/replace/*.yml` | 游戏内容文案、子模组覆写（`EDG_UI_<SECTION>_<KEY>` 或历史专属键 `EDG_MAP_*`/`EDG_DIP_UPKEEP_*`）与无 Mei 传统汉化双字节层 | 只编辑可读 UTF-8（带 BOM）源，改完运行 `EDG Expand` 内置 `tools/transcode_mod.py encode --write` 生成 `replace/` | **严禁**手工编辑或正则处理 `replace/`；词条内禁多余空格、括号统一用英文半角 `()`、已有留空 key（`KEY:0 ""`）跳过不补 |
 
 > **日志边界**：写入 `anvil.log` 的开发者诊断日志（`host.info` / `host.warn`）保持简洁英文，**不**迁入 `i18n/`。
@@ -145,20 +145,55 @@
 
 ---
 
-## 五、变更验收标准（每次改动必跑）
+## 五、构建、验收与发布准则
+
+### 5.1 构建环境与 CMake 预设准则
+
+- **工具链基线**：Windows x64、Visual Studio 2022（MSVC v143 / C++20）、CMake >= 3.25、Python >= 3.11（标准库零外依赖）。
+- **离线 1.29+ Anvil SDK 注入**：本插件依赖 `ANVIL_SCRIPT_TRIGGERS` 与 `AnvilHost::unsubscribe` 等 1.29 阶段接口。配置时通过 `-DANVIL_SDK_DIR="<path>"`、环境变量 `ANVIL_SDK_DIR` 或 `-DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path>"` 指向离线 SDK；`CMakeLists.txt` 会在配置阶段校验所需头文件能力，若指向旧版 `v1.28.0` SDK 将立即报错拦截。
+- **编译警告硬红线**：所有 Release 构建预设（`release` 与 `release-ninja`）默认开启 `CMAKE_COMPILE_WARNING_AS_ERROR=ON`（MSVC `/W4 /WX`）与静态 CRT（`MultiThreaded`），严禁靠关闭 `/WX` 绕过编译警告。
+- **产物布局单一真源**：`CMakeLists.txt` 通过依赖追踪的 stamp 任务将 `i18n/*.toml`、`LICENSE` 与 `THIRD_PARTY_NOTICES.md` 同步到 `build/plugin/edg-expand-core/`（与 `AnvilPluginConfig.cmake` 同步的 `edg_expand_core.dll`、`plugin.toml`、`settings.toml`、`symbols.toml`、`translations/*.toml` 合为完整运行时布局）。禁止手动往 `build/plugin/edg-expand-core/` 塞临时文件。
+
+### 5.2 变更五步验收门禁（每次改动必跑）
 
 ```bash
-# 1) 跑全量纯 C++20 单元测试（要求 100% PASS，无需 Anvil SDK 或 eu4.exe）
+# 1) 仓库合规、symbols.lock 摘要一致性、翻译完整性与 i18n 对齐检查
+py -3 tools/check_repo_hygiene.py
+
+# 2) 全量纯 C++20 单元测试（10/10 套件 100% PASS，MSVC /W4 /WX，无需 SDK 或 eu4.exe）
 py -3 tests/run_all_tests.py
 
-# 2) 使用离线 Anvil SDK 编译 DLL 并跑 anvil check（MSVC /W4 零警告、anvil check 零警告）
+# 3) 离线 Anvil SDK 清洁/增量 Release 构建（VS2022 预设；Ninja 环境下可用 release-ninja）
 cmake --preset release \
-  -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" \
+  -DANVIL_SDK_DIR="<path/to/anvil-sdk>" \
   -DEU4_EXE="<path/to/Europa Universalis IV/eu4.exe>"
-cmake --build build --config Release --parallel
-cmake --build build --config Release --target edg_expand_core-check
+cmake --build --preset release --parallel
 
-# 3) （本机实机验证）将 build/plugin/edg-expand-core/ 部署至 <EU4>/anvil/plugins/edg-expand-core/
-#    并使用 SDK 自带 anvil.exe 执行游戏启动推演校验，确认无符号冲突或加载异常：
-"<path/to/anvil-sdk>/bin/anvil.exe" game --game "<path/to/Europa Universalis IV>" --format json
+# 4) 清单与符号验签
+cmake --build --preset check
+
+# 5) （本机实机验证）带必需依赖跑真机镜像 load-test，并将 build/plugin/edg-expand-core/
+#    部署至 <EU4>/anvil/plugins/edg-expand-core/ 后执行整套插件加载顺序与冲突校验：
+"<path/to/anvil-sdk>/bin/anvil.exe" load-test build/plugin/edg-expand-core \
+  --with "<EU4>/anvil/versions/<ver>/plugins/anvil-game" \
+  --with "<EU4>/anvil/versions/<ver>/plugins/anvil-script" \
+  --exe "<EU4>/eu4.exe" --all-modules
+"<path/to/anvil-sdk>/bin/anvil.exe" check --game "<EU4>" --format json
 ```
+
+### 5.3 Release 打包与无关文件剔除准则
+
+发布任何正式版本（`vX.Y.Z`）时，严格执行以下三层隔离与发版 SOP：
+
+1. **二进制 Release ZIP 白名单打包**：
+   - 统一通过 `py -3 tools/package_release.py` 打包（禁止手工压缩 `build/` 或源码目录）；
+   - 先执行 `py -3 tools/package_release.py --dry-run --expect-version vX.Y.Z` 核对白名单与剔除项，确认无过期暂存文件后再正式生成 `dist/edg-expand-core-vX.Y.Z-windows-x64.zip` 与 `dist/SHA256SUMS.txt`；
+   - **唯一允许入包文件**：`edg_expand_core.dll`、`plugin.toml`、`settings.toml`、`symbols.toml`、`translations/*.toml`、`i18n/*.toml`、`LICENSE`、`THIRD_PARTY_NOTICES.md`；任何 `.pdb`/`.lib`/`.exp`/`.ilk`/`symbols.lock`/开发文档/测试文件均会被硬拦截。
+2. **GitHub 源码归档剔除**：
+   - 根目录 `.gitattributes` 通过 `export-ignore` 自动从 GitHub Release 自动生成的 `Source code (zip/tar.gz)` 中排除 `.github/`、`.gitignore`、`.gitattributes`、`.clang-format`、`.editorconfig`、`AGENTS.md`、`CODE_OF_CONDUCT.md`，同时保持源码归档可完整编译与运行单测；
+   - 发版前可用 `git archive --format=zip HEAD` 抽检确认排除规则生效。
+3. **版本对齐与发布流转 SOP**：
+   - 同步更新 `plugin.toml` 的 `version` 与 `CHANGELOG.md`（将 `[Unreleased]` 收口至 `[X.Y.Z] - YYYY-MM-DD`，核对模块数、配置数与 `symbols.toml` 符号数）；
+   - 通过工作分支提交 PR（遵循 Conventional Commits 标题），待 CI 必检项全部通过后 Squash Merge 至 `master`；
+   - 切回最新干净 `master`，执行**全量清洁重建**（删除旧 `build/` 后重跑 5.2 全套门禁）并运行 `py -3 tools/package_release.py --expect-version vX.Y.Z`；
+   - 在 `master` 对应提交上创建附注标签 `git tag -a vX.Y.Z -m "Release vX.Y.Z"` 并推送，随后通过 GitHub Release 上传 `dist/edg-expand-core-vX.Y.Z-windows-x64.zip` 与 `dist/SHA256SUMS.txt`（并在 Release Notes 中附验证三态与 SHA-256 摘要）。

@@ -21,21 +21,22 @@
 
 ## 二、离线 Anvil SDK 构建与本地校验
 
-本仓库依赖 Anvil API 2 及 1.29 阶段扩展（`[[modules]]`、`anvil-script.triggers`、`anvil-map`、`anvil-overlay`、`AnvilHost::unsubscribe`）。在 Anvil 上游发布对应正式版 SDK 归档前，请采用**离线 SDK 构法**：
+本仓库依赖 Anvil API 2 及 1.29 阶段扩展（`[[modules]]`、`ANVIL_SCRIPT_TRIGGERS`、`anvil-map`、`anvil-overlay`、`AnvilHost::unsubscribe`）。在 Anvil 上游发布对应正式版 SDK 归档前，请采用**离线 SDK 构法**（详见 [docs/DEVELOPMENT_CONVENTIONS.md](docs/DEVELOPMENT_CONVENTIONS.md) 第五节）：
 
-1. 从 [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil) 构建或获取包含 `cmake/`、`include/`、`bin/anvil.exe` 的离线 Anvil SDK 目录。
-2. 运行纯 C++20 单元测试（**无需** SDK 或 `eu4.exe`）与仓库合规检查：
+1. 从 [happy-dwarf-team/anvil](https://github.com/happy-dwarf-team/anvil) 构建或获取包含 `cmake/`、`include/`、`bin/anvil.exe` 的离线 Anvil SDK 目录（可通过 `-DANVIL_SDK_DIR=<path>`、环境变量 `ANVIL_SDK_DIR` 或 `-DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK=<path>` 传入）。
+2. 运行仓库合规检查与纯 C++20 单元测试（**无需** SDK 或 `eu4.exe`）：
    ```bash
    py -3 tools/check_repo_hygiene.py
    py -3 tests/run_all_tests.py
    ```
-3. 使用 [CMakePresets.json](CMakePresets.json) 传入离线 SDK 路径编译并运行 `anvil check`：
+3. 使用 [CMakePresets.json](CMakePresets.json) 配置、编译并运行 `check` 与白名单打包预检（Ninja 环境可使用 `release-ninja` / `check-ninja`）：
    ```bash
    cmake --preset release \
-     -DFETCHCONTENT_SOURCE_DIR_ANVIL_SDK="<path/to/anvil-sdk>" \
+     -DANVIL_SDK_DIR="<path/to/anvil-sdk>" \
      -DEU4_EXE="<path/to/Europa Universalis IV/eu4.exe>"
-   cmake --build build --config Release --parallel
-   cmake --build build --config Release --target edg_expand_core-check
+   cmake --build --preset release --parallel
+   cmake --build --preset check
+   py -3 tools/package_release.py --dry-run
    ```
 4. 本机实机测试后，在 PR 描述中如实标注**验证三态**（单元测试 / 离线编译与 `anvil check` / 进游戏实机验证）。
 
